@@ -100,9 +100,9 @@ The server asks Digi-Key when you type a part name, then falls back to Wikimedia
 
 The sample rows already have Digi-Key CDN images and product-page links from when the bench was seeded. Those do not need the API keys.
 
-## Connecting Richard (remote MCP client)
+## Connecting AI models (remote MCP client)
 
-Richard runs off the LAN, so the Pi has to be reachable over HTTPS. Do not port-forward 8080 as plain HTTP.
+Connecting AI models run off the LAN, so the Pi has to be reachable over HTTPS. Do not port-forward 8080 as plain HTTP.
 
 The MCP endpoint is Streamable HTTP:
 
