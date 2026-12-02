@@ -1,0 +1,16 @@
+# Portainer Git stack: polls main, rebuilds on the Pi, keeps data on the host.
+services:
+  inventory:
+    build: .
+    image: parts-inventory:git
+    pull_policy: build
+    ports:
+      - "8080:8080"
+    volumes:
+      - /home/daniel/docker/parts-inventory/data:/data
+    environment:
+      DATA_DIR: /data
+      INVENTORY_API_TOKEN: ${INVENTORY_API_TOKEN}
+      DIGIKEY_CLIENT_ID: ${DIGIKEY_CLIENT_ID:-}
+      DIGIKEY_CLIENT_SECRET: ${DIGIKEY_CLIENT_SECRET:-}
+    restart: unless-stopped
