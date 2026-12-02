@@ -160,6 +160,12 @@ Tests:
 PYTHONPATH=. pytest
 ```
 
+## Database migrations
+
+On startup, `init_db()` applies pending SQLite migrations from `server/migrations.py` and then seeds the bench if there are no drawers. Existing databases are never wiped; migrations are additive and recorded in `schema_migrations`.
+
+To add a migration, append a new `(version, name, function)` entry to `MIGRATIONS` in `server/migrations.py`. The function should only add tables or columns (for a new column, use `ALTER TABLE ... ADD COLUMN` after checking `PRAGMA table_info` so a retry is safe). Give it the next integer version and a `000N_short_name`. After deploy, Portainer restarts the app and the new step runs once.
+
 ## Layout
 
 On a phone the app is one column: the drawer list, or one open drawer. From about 1100px wide it becomes a sidebar of drawers plus the open drawer, and parts sit in two columns so the photos have room.

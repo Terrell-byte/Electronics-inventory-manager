@@ -11,6 +11,7 @@ os.environ.setdefault("DATA_DIR", "/tmp/drawer-stock-pytest")
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     monkeypatch.setenv("INVENTORY_API_TOKEN", "test-token")
+    monkeypatch.delenv("INVENTORY_MCP_TOKEN", raising=False)
     monkeypatch.delenv("DIGIKEY_CLIENT_ID", raising=False)
     monkeypatch.delenv("DIGIKEY_CLIENT_SECRET", raising=False)
     from server.main import app

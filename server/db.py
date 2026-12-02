@@ -35,50 +35,9 @@ def now_iso() -> str:
 
 def init_db() -> None:
     with connect() as conn:
-        conn.executescript(
-            """
-            CREATE TABLE IF NOT EXISTS drawers (
-              id INTEGER PRIMARY KEY,
-              number TEXT NOT NULL COLLATE NOCASE UNIQUE,
-              label TEXT NOT NULL DEFAULT '',
-              notes TEXT NOT NULL DEFAULT '',
-              created_at TEXT NOT NULL,
-              updated_at TEXT NOT NULL
-            );
+        from server.migrations import apply_migrations
 
-            CREATE TABLE IF NOT EXISTS parts (
-              id INTEGER PRIMARY KEY,
-              drawer_id INTEGER NOT NULL REFERENCES drawers(id) ON DELETE CASCADE,
-              name TEXT NOT NULL,
-              value TEXT NOT NULL DEFAULT '',
-              quantity INTEGER NOT NULL DEFAULT 0 CHECK (quantity >= 0),
-              notes TEXT NOT NULL DEFAULT '',
-              photo_url TEXT NOT NULL DEFAULT '',
-              digikey_url TEXT NOT NULL DEFAULT '',
-              attribution TEXT NOT NULL DEFAULT '',
-              created_at TEXT NOT NULL,
-              updated_at TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS usage_log (
-              id INTEGER PRIMARY KEY,
-              part_id INTEGER REFERENCES parts(id) ON DELETE SET NULL,
-              drawer_id INTEGER REFERENCES drawers(id) ON DELETE SET NULL,
-              part_name TEXT NOT NULL,
-              part_value TEXT NOT NULL DEFAULT '',
-              drawer_number TEXT NOT NULL,
-              qty INTEGER NOT NULL CHECK (qty > 0),
-              action TEXT NOT NULL CHECK (action IN ('out', 'in')),
-              purpose TEXT NOT NULL CHECK (purpose IN ('build', 'prototype', 'return')),
-              project_name TEXT NOT NULL DEFAULT '',
-              created_at TEXT NOT NULL,
-              CHECK (
-                (action = 'out' AND purpose IN ('build', 'prototype'))
-                OR (action = 'in' AND purpose = 'return')
-              )
-            );
-            """
-        )
+        apply_migrations(conn)
         count = conn.execute("SELECT COUNT(*) AS n FROM drawers").fetchone()["n"]
         if count == 0:
             from server.seed import seed
