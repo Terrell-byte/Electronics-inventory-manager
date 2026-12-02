@@ -141,16 +141,6 @@ curl -sS https://stock.example.com/mcp \
 
 Without the header the response is 401.
 
-### Tailscale Funnel
-
-Install Tailscale on the Pi, then:
-
-```bash
-tailscale funnel 8080
-```
-
-Use the `https://<machine>.<tailnet>.ts.net/mcp` URL Funnel prints. Funnel serves HTTPS. Still send the bearer token. Do not add a router port forward.
-
 ## Develop without Docker
 
 ```bash
