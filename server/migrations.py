@@ -94,8 +94,21 @@ MIGRATIONS: list[tuple[int, str, MigrationFn]] = [
 ]
 
 
-def apply_migrations(conn: sqlite3.Connection) -> None:
-    """Apply pending migrations in version order. Already-applied versions are skipped."""
+def _table_exists(conn: sqlite3.Connection, name: str) -> bool:
+    row = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+        (name,),
+    ).fetchone()
+    return row is not None
+
+
+def apply_migrations(conn: sqlite3.Connection) -> bool:
+    """Apply pending migrations in version order. Already-applied versions are skipped.
+
+    Returns True if this was a brand-new database: neither schema_migrations nor
+    drawers existed before migrations ran. Callers may seed only in that case.
+    """
+    fresh = not _table_exists(conn, "schema_migrations") and not _table_exists(conn, "drawers")
     _ensure_migrations_table(conn)
     applied = {
         row["version"] for row in conn.execute("SELECT version FROM schema_migrations")
@@ -113,3 +126,4 @@ def apply_migrations(conn: sqlite3.Connection) -> None:
         except Exception:
             conn.rollback()
             raise
+    return fresh

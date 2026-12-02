@@ -128,7 +128,7 @@ Example client config:
 }
 ```
 
-Tools: `list_drawers`, `get_drawer`, `search_parts`, `add_part`, `checkout_part` (`purpose` is `build` with `project_name`, or `prototype`), `return_part`, `delete_drawer`.
+Tools: `list_drawers`, `get_drawer`, `search_parts`, `add_part`, `create_drawer`, `checkout_part` (`purpose` is `build` with `project_name`, or `prototype`), `return_part`, `delete_drawer`.
 
 A check against the public hostname, once nginx and DNS are in place:
 
@@ -162,7 +162,7 @@ PYTHONPATH=. pytest
 
 ## Database migrations
 
-On startup, `init_db()` applies pending SQLite migrations from `server/migrations.py` and then seeds the bench if there are no drawers. Existing databases are never wiped; migrations are additive and recorded in `schema_migrations`.
+On startup, `init_db()` applies pending SQLite migrations from `server/migrations.py`. Sample drawers are seeded only when the database is brand-new (no `schema_migrations` or `drawers` table yet). An existing database is never re-seeded, even if every drawer has been deleted. Set `INVENTORY_SEED=0` to skip the sample data on a first run. Existing databases are never wiped; migrations are additive and recorded in `schema_migrations`.
 
 To add a migration, append a new `(version, name, function)` entry to `MIGRATIONS` in `server/migrations.py`. The function should only add tables or columns (for a new column, use `ALTER TABLE ... ADD COLUMN` after checking `PRAGMA table_info` so a retry is safe). Give it the next integer version and a `000N_short_name`. After deploy, Portainer restarts the app and the new step runs once.
 

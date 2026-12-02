@@ -59,6 +59,7 @@ def _rows(conn: sqlite3.Connection, sql: str) -> list[tuple]:
 
 def test_fresh_db_records_all_migrations(tmp_path, monkeypatch):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("INVENTORY_SEED", raising=False)
     db.init_db()
     with db.connect() as conn:
         assert _versions(conn) == [version for version, _name, _fn in MIGRATIONS]
@@ -125,3 +126,49 @@ def test_running_migrations_twice_is_a_noop(tmp_path, monkeypatch):
         assert _rows(conn, "SELECT id, number, label FROM drawers ORDER BY id") == before_drawers
         assert _rows(conn, "SELECT id, name, quantity, footprint FROM parts ORDER BY id") == before_parts
         assert _rows(conn, "SELECT id, part_name, qty, action FROM usage_log ORDER BY id") == before_usage
+
+
+def test_emptied_existing_db_is_not_reseeded(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("INVENTORY_SEED", raising=False)
+    db.init_db()
+    with db.connect() as conn:
+        assert conn.execute("SELECT COUNT(*) AS n FROM drawers").fetchone()["n"] > 0
+        conn.execute("DELETE FROM drawers")
+        conn.commit()
+        assert conn.execute("SELECT COUNT(*) AS n FROM drawers").fetchone()["n"] == 0
+        assert _versions(conn)
+
+    db.init_db()
+
+    with db.connect() as conn:
+        assert conn.execute("SELECT COUNT(*) AS n FROM drawers").fetchone()["n"] == 0
+        assert conn.execute("SELECT COUNT(*) AS n FROM parts").fetchone()["n"] == 0
+
+
+def test_creating_drawer_1_after_deleting_it_succeeds(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("INVENTORY_SEED", raising=False)
+    db.init_db()
+    with db.connect() as conn:
+        db.delete_drawer(conn, "1")
+        conn.commit()
+
+    db.init_db()
+
+    with db.connect() as conn:
+        created = db.create_drawer(conn, "1", "Mine")
+        assert created["number"] == "1"
+        assert created["label"] == "Mine"
+        row = conn.execute("SELECT number, label FROM drawers WHERE number = '1'").fetchone()
+        assert tuple(row) == ("1", "Mine")
+
+
+def test_inventory_seed_zero_skips_sample_data(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("INVENTORY_SEED", "0")
+    db.init_db()
+    with db.connect() as conn:
+        assert _versions(conn) == [version for version, _name, _fn in MIGRATIONS]
+        assert conn.execute("SELECT COUNT(*) AS n FROM drawers").fetchone()["n"] == 0
+

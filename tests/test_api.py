@@ -12,6 +12,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     monkeypatch.setenv("INVENTORY_API_TOKEN", "test-token")
     monkeypatch.delenv("INVENTORY_MCP_TOKEN", raising=False)
+    monkeypatch.delenv("INVENTORY_SEED", raising=False)
     monkeypatch.delenv("DIGIKEY_CLIENT_ID", raising=False)
     monkeypatch.delenv("DIGIKEY_CLIENT_SECRET", raising=False)
     from server.main import app
@@ -181,7 +182,7 @@ def test_mcp_tools_round_trip(client):
     )
     assert listed.status_code == 200, listed.text
     names = {tool["name"] for tool in listed.json()["result"]["tools"]}
-    assert names == {"list_drawers", "get_drawer", "search_parts", "add_part", "checkout_part", "return_part", "delete_drawer"}
+    assert names == {"list_drawers", "get_drawer", "search_parts", "add_part", "checkout_part", "return_part", "create_drawer", "delete_drawer"}
 
     added = client.post(
         "/mcp",
@@ -314,6 +315,41 @@ def test_mcp_delete_drawer(client):
         message = result["content"][0]["text"]
         assert result.get("isError")
     assert "No drawer 12" in message
+
+
+def test_mcp_create_drawer(client):
+    headers = _mcp_headers(client)
+    payload = _mcp_call(
+        client,
+        headers,
+        "create_drawer",
+        {"number": "21", "label": "Ferrites"},
+        call_id=12,
+    )
+    assert payload.get("error") is None
+    result = payload["result"]
+    assert not result.get("isError")
+    text = result["content"][0]["text"]
+    assert "21" in text
+    assert "Ferrites" in text
+    listed = client.get("/api/drawers/21")
+    assert listed.status_code == 200
+    assert listed.json()["label"] == "Ferrites"
+
+    again = _mcp_call(
+        client,
+        headers,
+        "create_drawer",
+        {"number": "21", "label": "Again"},
+        call_id=13,
+    )
+    if again.get("error"):
+        message = str(again["error"])
+    else:
+        result = again["result"]
+        message = result["content"][0]["text"]
+        assert result.get("isError")
+    assert "already exists" in message
 
 
 def test_mcp_token_is_required_when_set(client, monkeypatch):

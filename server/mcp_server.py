@@ -14,6 +14,7 @@ mcp = MCPServer(
         "search_parts finds a component. add_part puts a new component in a drawer. "
         "checkout_part takes parts for a build (with a project name) or a prototype. "
         "return_part puts parts back. "
+        "create_drawer adds a drawer by the number on the front. "
         "delete_drawer removes a drawer and the parts in it; usage history is kept."
     ),
 )
@@ -78,6 +79,16 @@ def return_part(part_id: int, qty: int) -> dict:
     """Put parts back into the drawer and record the return."""
     with _conn() as conn:
         return db.return_part(conn, part_id, qty)
+
+
+@mcp.tool()
+def create_drawer(number: str, label: str = "") -> dict:
+    """Create a drawer with the number on the front. label is optional."""
+    with _conn() as conn:
+        try:
+            return db.create_drawer(conn, number, label)
+        except db.InventoryError as exc:
+            raise ToolError(exc.message) from exc
 
 
 @mcp.tool()

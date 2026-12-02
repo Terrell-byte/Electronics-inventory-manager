@@ -33,13 +33,16 @@ def now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def seed_enabled() -> bool:
+    return os.environ.get("INVENTORY_SEED", "1").strip() != "0"
+
+
 def init_db() -> None:
     with connect() as conn:
         from server.migrations import apply_migrations
 
-        apply_migrations(conn)
-        count = conn.execute("SELECT COUNT(*) AS n FROM drawers").fetchone()["n"]
-        if count == 0:
+        fresh = apply_migrations(conn)
+        if fresh and seed_enabled():
             from server.seed import seed
 
             seed(conn)
