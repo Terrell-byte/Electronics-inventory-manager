@@ -180,7 +180,7 @@ def test_mcp_tools_round_trip(client):
     )
     assert listed.status_code == 200, listed.text
     names = {tool["name"] for tool in listed.json()["result"]["tools"]}
-    assert names == {"list_drawers", "get_drawer", "search_parts", "add_part", "checkout_part", "return_part"}
+    assert names == {"list_drawers", "get_drawer", "search_parts", "add_part", "checkout_part", "return_part", "delete_drawer"}
 
     added = client.post(
         "/mcp",
@@ -217,6 +217,148 @@ def test_mcp_tools_round_trip(client):
         },
     )
     assert "BS170 extra" in searched.json()["result"]["content"][0]["text"]
+
+
+def _mcp_headers(client, token="test-token"):
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/json, text/event-stream",
+        "Content-Type": "application/json",
+    }
+    init = client.post(
+        "/mcp",
+        headers=headers,
+        json={
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+                "protocolVersion": "2025-03-26",
+                "capabilities": {},
+                "clientInfo": {"name": "pytest", "version": "0"},
+            },
+        },
+    )
+    assert init.status_code == 200, init.text
+    session = init.headers.get("mcp-session-id")
+    if session:
+        headers = dict(headers)
+        headers["mcp-session-id"] = session
+        client.post(
+            "/mcp",
+            headers=headers,
+            json={"jsonrpc": "2.0", "method": "notifications/initialized"},
+        )
+    return headers
+
+
+def _mcp_call(client, headers, name, arguments, call_id=10):
+    response = client.post(
+        "/mcp",
+        headers=headers,
+        json={
+            "jsonrpc": "2.0",
+            "id": call_id,
+            "method": "tools/call",
+            "params": {"name": name, "arguments": arguments},
+        },
+    )
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_mcp_delete_drawer(client):
+    auth = {"Authorization": "Bearer test-token"}
+    created = client.post("/api/drawers", json={"number": "12", "label": "Scrap"}, headers=auth)
+    assert created.status_code == 201
+    part = client.post(
+        "/api/drawers/12/parts",
+        json={"name": "Junk resistor", "value": "10k", "qty": 3},
+        headers=auth,
+    )
+    assert part.status_code == 201
+    part_id = part.json()["id"]
+    checked = client.post(
+        f"/api/parts/{part_id}/checkout",
+        json={"qty": 1, "purpose": "prototype"},
+        headers=auth,
+    )
+    assert checked.status_code == 200
+
+    headers = _mcp_headers(client)
+    payload = _mcp_call(client, headers, "delete_drawer", {"number": "12"})
+    assert payload.get("error") is None
+    result = payload["result"]
+    assert not result.get("isError")
+    text = result["content"][0]["text"]
+    assert "12" in text
+    assert "parts_deleted" in text
+    # One part row was in the drawer (checkout only reduced quantity).
+    assert "1" in text
+
+    missing = client.get("/api/drawers/12")
+    assert missing.status_code == 404
+
+    usage = client.get("/api/usage")
+    assert usage.status_code == 200
+    leftover = [item for item in usage.json() if item["partName"] == "Junk resistor"]
+    assert leftover, "usage history should remain after the drawer is deleted"
+
+    again = _mcp_call(client, headers, "delete_drawer", {"number": "12"}, call_id=11)
+    # Not found is an anticipated tool error, with the drawer number in the message.
+    if again.get("error"):
+        message = str(again["error"])
+    else:
+        result = again["result"]
+        message = result["content"][0]["text"]
+        assert result.get("isError")
+    assert "No drawer 12" in message
+
+
+def test_mcp_token_is_required_when_set(client, monkeypatch):
+    monkeypatch.setenv("INVENTORY_MCP_TOKEN", "mcp-secret")
+    mcp_body = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+            "protocolVersion": "2025-03-26",
+            "capabilities": {},
+            "clientInfo": {"name": "pytest", "version": "0"},
+        },
+    }
+    accept = {
+        "Accept": "application/json, text/event-stream",
+        "Content-Type": "application/json",
+    }
+
+    denied_api = client.post(
+        "/mcp",
+        headers={**accept, "Authorization": "Bearer test-token"},
+        json=mcp_body,
+    )
+    assert denied_api.status_code == 401
+
+    client.cookies.set("inventory_ui", "test-token")
+    denied_cookie = client.post("/mcp", headers=accept, json=mcp_body)
+    assert denied_cookie.status_code == 401
+    client.cookies.clear()
+
+    allowed = client.post(
+        "/mcp",
+        headers={**accept, "Authorization": "Bearer mcp-secret"},
+        json=mcp_body,
+    )
+    assert allowed.status_code == 200, allowed.text
+    assert allowed.json()["result"]["serverInfo"]["name"] == "Drawer stock"
+
+    # The API token still authorizes ordinary HTTP writes.
+    created = client.post(
+        "/api/drawers",
+        json={"number": "13", "label": "Kept"},
+        headers={"Authorization": "Bearer test-token"},
+    )
+    assert created.status_code == 201
 
 
 def test_photo_suggest_uses_commons_without_digikey_keys(client, monkeypatch):

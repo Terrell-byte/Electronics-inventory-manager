@@ -1,8 +1,9 @@
-"""MCP tools for a remote client such as Richard. Streamable HTTP at /mcp."""
+"""MCP tools for a remote client. Streamable HTTP at /mcp."""
 
 from __future__ import annotations
 
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 
 from server import db
 
@@ -12,7 +13,8 @@ mcp = MCPServer(
         "Daniel's parts drawers. list_drawers and get_drawer show stock. "
         "search_parts finds a component. add_part puts a new component in a drawer. "
         "checkout_part takes parts for a build (with a project name) or a prototype. "
-        "return_part puts parts back."
+        "return_part puts parts back. "
+        "delete_drawer removes a drawer and the parts in it; usage history is kept."
     ),
 )
 
@@ -76,3 +78,16 @@ def return_part(part_id: int, qty: int) -> dict:
     """Put parts back into the drawer and record the return."""
     with _conn() as conn:
         return db.return_part(conn, part_id, qty)
+
+
+@mcp.tool()
+def delete_drawer(number: str) -> dict:
+    """Delete a drawer and the parts in it. Usage history is kept, with the drawer link cleared."""
+    with _conn() as conn:
+        try:
+            drawer = db.get_drawer(conn, number)
+        except db.InventoryError as exc:
+            raise ToolError(exc.message) from exc
+        parts_deleted = len(drawer["parts"])
+        db.delete_drawer(conn, number)
+        return {"deleted": True, "number": drawer["number"], "parts_deleted": parts_deleted}

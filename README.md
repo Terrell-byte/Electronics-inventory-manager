@@ -59,12 +59,13 @@ Then `docker compose up -d`. The app inside the container stays on 8080. Open `h
 
 `INVENTORY_API_TOKEN` is required. If it is missing, the process exits and tells you to set it.
 
-- Opening the site in a browser sets an HttpOnly cookie (`inventory_ui`) for this host. The buttons on the page send that cookie, so you do not type a password.
+- Opening the site in a browser sets an HttpOnly cookie (`inventory_ui`) for this host. The cookie value is the API token itself. The buttons on the page send that cookie, so you do not type a password.
 - `GET /api/...` is open, so another tool can read stock without the token.
-- `POST`, `PATCH`, and `DELETE` under `/api` need either that cookie or `Authorization: Bearer <token>`.
-- `/mcp` needs the bearer token. The cookie is not accepted there.
+- `POST`, `PATCH`, and `DELETE` under `/api` need either that cookie or `Authorization: Bearer <INVENTORY_API_TOKEN>`.
+- `/mcp` needs a bearer token. The cookie is not accepted there.
+- If `INVENTORY_MCP_TOKEN` is set, `/mcp` accepts only `Authorization: Bearer <INVENTORY_MCP_TOKEN>`. The API token is rejected there. If `INVENTORY_MCP_TOKEN` is unset, `/mcp` falls back to `INVENTORY_API_TOKEN`.
 
-This is a LAN convenience, not a lock. Do not publish port 8080 on the public internet. Use HTTPS in front of it (below) if a client outside the house needs it.
+This is a LAN convenience, not a lock. Do not publish port 8080 on the public internet: a GET of any UI page hands out the API token as the `inventory_ui` cookie, and `GET /api` is unauthenticated. For a client on the public internet, terminate HTTPS on nginx and expose only `/mcp`. A ready-to-use server block is in `deploy/nginx-mcp-public.conf`.
 
 ## API
 
@@ -107,10 +108,10 @@ Connecting AI models run off the LAN, so the Pi has to be reachable over HTTPS. 
 The MCP endpoint is Streamable HTTP:
 
 ```text
-https://<your-host>/mcp
+https://<your-public-host>/mcp
 ```
 
-Same token as `INVENTORY_API_TOKEN`, header `Authorization: Bearer <token>`.
+Use a hostname that is not the LAN name (`lab.home`). Header `Authorization: Bearer <token>`, where `<token>` is `INVENTORY_MCP_TOKEN` if you set one, otherwise `INVENTORY_API_TOKEN`.
 
 Example client config:
 
@@ -120,20 +121,20 @@ Example client config:
     "drawer-stock": {
       "url": "https://stock.example.com/mcp",
       "headers": {
-        "Authorization": "Bearer YOUR_INVENTORY_API_TOKEN"
+        "Authorization": "Bearer YOUR_INVENTORY_MCP_TOKEN"
       }
     }
   }
 }
 ```
 
-Tools: `list_drawers`, `get_drawer`, `search_parts`, `add_part`, `checkout_part` (`purpose` is `build` with `project_name`, or `prototype`), `return_part`.
+Tools: `list_drawers`, `get_drawer`, `search_parts`, `add_part`, `checkout_part` (`purpose` is `build` with `project_name`, or `prototype`), `return_part`, `delete_drawer`.
 
-A local check, after the tunnel exists:
+A check against the public hostname, once nginx and DNS are in place:
 
 ```bash
 curl -sS https://stock.example.com/mcp \
-  -H "Authorization: Bearer $INVENTORY_API_TOKEN" \
+  -H "Authorization: Bearer $INVENTORY_MCP_TOKEN" \
   -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
   -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"curl","version":"0"}}}'

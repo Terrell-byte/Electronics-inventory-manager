@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hmac
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -16,6 +17,7 @@ from server.mcp_server import mcp
 from server.photos import suggest_photo
 
 TOKEN_ENV = "INVENTORY_API_TOKEN"
+MCP_TOKEN_ENV = "INVENTORY_MCP_TOKEN"
 UI_COOKIE = "inventory_ui"
 FRONTEND = Path(__file__).resolve().parent.parent / "frontend"
 
@@ -37,6 +39,10 @@ def token() -> str:
     return os.environ.get(TOKEN_ENV, "").strip()
 
 
+def mcp_token() -> str:
+    return os.environ.get(MCP_TOKEN_ENV, "").strip()
+
+
 def require_token() -> str:
     value = token()
     if not value:
@@ -46,15 +52,33 @@ def require_token() -> str:
     return value
 
 
-def bearer_ok(request: Request) -> bool:
+def _bearer_value(request: Request) -> str:
     header = request.headers.get("authorization", "")
-    expected = token()
-    return bool(expected) and header == f"Bearer {expected}"
+    prefix = "Bearer "
+    if header.startswith(prefix):
+        return header[len(prefix):]
+    return ""
+
+
+def _digest_equals(provided: str, expected: str) -> bool:
+    if not provided or not expected:
+        return False
+    return hmac.compare_digest(provided, expected)
+
+
+def bearer_ok(request: Request) -> bool:
+    return _digest_equals(_bearer_value(request), token())
+
+
+def mcp_bearer_ok(request: Request) -> bool:
+    # A dedicated MCP token, when set, is the only secret that unlocks /mcp.
+    # Otherwise /mcp uses the same bearer token as the HTTP API.
+    expected = mcp_token() or token()
+    return _digest_equals(_bearer_value(request), expected)
 
 
 def ui_cookie_ok(request: Request) -> bool:
-    expected = token()
-    return bool(expected) and request.cookies.get(UI_COOKIE) == expected
+    return _digest_equals(request.cookies.get(UI_COOKIE, ""), token())
 
 
 class DrawerIn(BaseModel):
@@ -122,7 +146,7 @@ async def authorize(request: Request, call_next):
     path = request.url.path
     method = request.method.upper()
     if path == "/mcp" or path.startswith("/mcp/"):
-        if method != "OPTIONS" and not bearer_ok(request):
+        if method != "OPTIONS" and not mcp_bearer_ok(request):
             return JSONResponse({"detail": "Unauthorized"}, status_code=401)
     elif path.startswith("/api") and method not in ("GET", "HEAD", "OPTIONS"):
         if not (bearer_ok(request) or ui_cookie_ok(request)):
