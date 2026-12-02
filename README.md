@@ -141,16 +141,6 @@ curl -sS https://stock.example.com/mcp \
 
 Without the header the response is 401.
 
-### Cloudflare Tunnel
-
-Create a tunnel in the Cloudflare dashboard that points at `http://inventory:8080` (the compose service name) or `http://127.0.0.1:8080` if cloudflared runs on the host. Put the tunnel token in `.env` as `TUNNEL_TOKEN`, then:
-
-```bash
-docker compose --profile tunnel up -d
-```
-
-That starts `cloudflare/cloudflared` with `tunnel run`. The published URL is HTTPS. Leave port 8080 unpublished on the router.
-
 ### Tailscale Funnel
 
 Install Tailscale on the Pi, then:
