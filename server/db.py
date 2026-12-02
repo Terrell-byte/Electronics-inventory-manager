@@ -189,6 +189,18 @@ def _parse_qty(raw: Any, message: str) -> int:
     return count
 
 
+def _parse_stock_qty(raw: Any) -> int:
+    text = str(raw if raw is not None else "").strip()
+    if text.startswith("-") and text[1:].isdigit():
+        raise InventoryError("Quantity cannot be negative.")
+    if not text.isdigit():
+        raise InventoryError("Enter how many are in the drawer.")
+    count = int(text)
+    if text != str(count) or count > 999999:
+        raise InventoryError("Enter how many are in the drawer.")
+    return count
+
+
 def search_parts(conn: sqlite3.Connection, search: str = "") -> list[dict[str, Any]]:
     query = search.strip()
     sql = """
@@ -260,6 +272,99 @@ def add_part(
     part = _part(row)
     part["drawerNumber"] = drawer["number"]
     return part
+
+
+_FIELD_ALIASES = {
+    "photo": "photo_url",
+    "sourceUrl": "digikey_url",
+    "source_url": "digikey_url",
+    "drawerNumber": "drawer_number",
+    "quantity": "qty",
+}
+
+
+def get_part(conn: sqlite3.Connection, part_id: int) -> dict[str, Any]:
+    row = conn.execute(
+        """
+        SELECT p.*, d.number AS drawer_number, d.label AS drawer_label
+        FROM parts p JOIN drawers d ON d.id = p.drawer_id
+        WHERE p.id = ?
+        """,
+        (part_id,),
+    ).fetchone()
+    if row is None:
+        raise InventoryError("That part is no longer in the drawer.", 404)
+    part = _part(row)
+    part["drawerNumber"] = row["drawer_number"]
+    part["drawerLabel"] = row["drawer_label"]
+    return part
+
+
+def update_part(conn: sqlite3.Connection, part_id: int, **fields: Any) -> dict[str, Any]:
+    """Partially update a part. Omitted or None fields are left unchanged."""
+    _lock_part(conn, part_id)
+
+    normalized: dict[str, Any] = {}
+    for key, value in fields.items():
+        if value is None:
+            continue
+        dest = _FIELD_ALIASES.get(key, key)
+        if key in _FIELD_ALIASES and dest in normalized:
+            continue
+        normalized[dest] = value
+    changes = normalized
+
+    assignments: list[str] = []
+    params: list[Any] = []
+
+    if "name" in changes:
+        assignments.append("name = ?")
+        params.append(_require_text(changes["name"], "Enter a name for this part.", 80, "Use a shorter part name."))
+    if "value" in changes:
+        assignments.append("value = ?")
+        params.append(_require_text(changes["value"], "Enter a value or part number.", 80, "Use a shorter value."))
+    if "qty" in changes:
+        assignments.append("quantity = ?")
+        params.append(_parse_stock_qty(changes["qty"]))
+    if "notes" in changes:
+        assignments.append("notes = ?")
+        params.append(str(changes["notes"]).strip())
+    if "photo_url" in changes:
+        assignments.append("photo_url = ?")
+        params.append(str(changes["photo_url"]).strip())
+    if "digikey_url" in changes:
+        assignments.append("digikey_url = ?")
+        params.append(str(changes["digikey_url"]).strip())
+    if "attribution" in changes:
+        assignments.append("attribution = ?")
+        params.append(str(changes["attribution"]).strip()[:180])
+    if "footprint" in changes:
+        columns = {row["name"] for row in conn.execute("PRAGMA table_info(parts)")}
+        if "footprint" in columns:
+            assignments.append("footprint = ?")
+            params.append(str(changes["footprint"]).strip())
+    if "drawer_number" in changes:
+        code = str(changes["drawer_number"]).strip()
+        if not code:
+            raise InventoryError("Enter the number on the drawer.")
+        drawer = conn.execute(
+            "SELECT id, number FROM drawers WHERE number = ? COLLATE NOCASE",
+            (code,),
+        ).fetchone()
+        if drawer is None:
+            raise InventoryError("That drawer is no longer on the bench.", 404)
+        assignments.append("drawer_id = ?")
+        params.append(drawer["id"])
+
+    if assignments:
+        assignments.append("updated_at = ?")
+        params.append(now_iso())
+        params.append(part_id)
+        conn.execute(f"UPDATE parts SET {', '.join(assignments)} WHERE id = ?", params)
+        conn.commit()
+
+    return get_part(conn, part_id)
+
 
 
 def checkout_part(

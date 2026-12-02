@@ -102,6 +102,21 @@ class PartIn(BaseModel):
     notes: str = ""
 
 
+class PartPatch(BaseModel):
+    name: str | None = None
+    value: str | None = None
+    qty: int | str | None = None
+    notes: str | None = None
+    photo: str | None = None
+    photo_url: str | None = None
+    sourceUrl: str | None = None
+    digikey_url: str | None = None
+    attribution: str | None = None
+    footprint: str | None = None
+    drawer_number: str | None = None
+    drawerNumber: str | None = None
+
+
 class CheckoutIn(BaseModel):
     qty: int | str
     purpose: str = "build"
@@ -223,6 +238,27 @@ def api_add_part(number: str, body: PartIn):
             digikey_url=body.sourceUrl,
             attribution=body.attribution,
             notes=body.notes,
+        )
+
+
+@app.patch("/api/parts/{part_id}")
+def api_update_part(part_id: int, body: PartPatch):
+    with db.connect() as conn:
+        return db.update_part(
+            conn,
+            part_id,
+            name=body.name,
+            value=body.value,
+            qty=body.qty,
+            notes=body.notes,
+            photo=body.photo,
+            photo_url=body.photo_url,
+            sourceUrl=body.sourceUrl,
+            digikey_url=body.digikey_url,
+            attribution=body.attribution,
+            footprint=body.footprint,
+            drawer_number=body.drawer_number,
+            drawerNumber=body.drawerNumber,
         )
 
 

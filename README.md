@@ -79,10 +79,13 @@ This is a LAN convenience, not a lock. Do not publish port 8080 on the public in
 | DELETE | `/api/drawers/{number}` | write |
 | GET | `/api/parts?search=` | open |
 | POST | `/api/drawers/{number}/parts` | write |
+| PATCH | `/api/parts/{id}` | write |
 | POST | `/api/parts/{id}/checkout` | write |
 | POST | `/api/parts/{id}/return` | write |
 | GET | `/api/usage` | open |
 | GET | `/api/photos/suggest?q=` | open |
+
+PATCH body is a JSON object of fields to change: `name`, `value`, `qty`, `notes`, `photo` (or `photo_url`), `sourceUrl` (or `digikey_url`), `footprint`, and `drawerNumber` (or `drawer_number`) to move the part.
 
 Checkout body: `{"qty": 2, "purpose": "build", "projectName": "Amp"}` or `{"qty": 1, "purpose": "prototype"}`. Return body: `{"qty": 1}`.
 
@@ -128,7 +131,7 @@ Example client config:
 }
 ```
 
-Tools: `list_drawers`, `get_drawer`, `search_parts`, `add_part`, `create_drawer`, `checkout_part` (`purpose` is `build` with `project_name`, or `prototype`), `return_part`, `delete_drawer`.
+Tools: `list_drawers`, `get_drawer`, `search_parts`, `add_part`, `update_part`, `create_drawer`, `checkout_part` (`purpose` is `build` with `project_name`, or `prototype`), `return_part`, `delete_drawer`.
 
 A check against the public hostname, once nginx and DNS are in place:
 

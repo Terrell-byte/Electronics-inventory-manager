@@ -10,6 +10,7 @@
  *   updateDrawer(number, { label, notes })
  *   deleteDrawer(number)
  *   addPart(drawerNumber, { name, value, qty, photo, attribution, sourceUrl })
+ *   updatePart(partId, patch)
  *   checkoutForBuild(partId, { qty, projectName })
  *   checkoutPart(partId, { qty, purpose, projectName })
  *   returnPart(partId, { qty })
@@ -60,6 +61,13 @@ export async function updateDrawer(number, patch = {}) {
 export async function deleteDrawer(number) {
   return api("/api/drawers/" + encodeURIComponent(number), {
     method: "DELETE",
+  });
+}
+
+export async function updatePart(partId, patch = {}) {
+  return api("/api/parts/" + encodeURIComponent(partId), {
+    method: "PATCH",
+    body: JSON.stringify(patch),
   });
 }
 

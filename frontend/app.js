@@ -1,6 +1,6 @@
 // Phone UI. Every stock read and write goes through ./data.js.
 
-import { addDrawer, addPart, checkoutPart, deleteDrawer, getDrawer, listDrawers, lookupDigiKeyPhoto, returnPart, updateDrawer } from "./data.js";
+import { addDrawer, addPart, checkoutPart, deleteDrawer, getDrawer, listDrawers, lookupDigiKeyPhoto, returnPart, updateDrawer, updatePart } from "./data.js";
 import { fallbackFor, lookupPhoto, resizeImageFile } from "./photos.js";
 
 const app = document.querySelector("#app");
@@ -155,11 +155,11 @@ function partThumb(part) {
   return button;
 }
 
-function createPhotoPicker() {
+function createPhotoPicker(initial = {}) {
   const preview = h("div", { class: "photo-preview" }, [photoGlyph()]);
   const note = h("p", { class: "photo-note" }, "A Wikimedia Commons photo is suggested from the part name.");
   const credit = h("p", { class: "photo-credit" });
-  const urlInput = textInput("photoUrl", { placeholder: "https://…", maxlength: "2000" });
+  const urlInput = textInput("photoUrl", { placeholder: "https://…", maxlength: "2000", value: initial.url || "" });
   const fileInput = h("input", {
     type: "file",
     name: "photoFile",
@@ -175,8 +175,12 @@ function createPhotoPicker() {
     field("Take or choose a photo", fileInput),
   ]);
 
-  let mode = "auto";
-  let chosen = { url: "", attribution: "", sourceUrl: "" };
+  let mode = initial.url ? "manual" : "auto";
+  let chosen = {
+    url: initial.url || "",
+    attribution: initial.attribution || "",
+    sourceUrl: initial.sourceUrl || "",
+  };
   let request = 0;
   let controller = null;
 
@@ -256,6 +260,12 @@ function createPhotoPicker() {
       ? "Saved Commons photo for this kind of part."
       : "Suggested from Wikimedia Commons.";
     applyAuto(result, message);
+  }
+
+  if (chosen.url) {
+    showPreview(chosen.url);
+    note.textContent = "Current photo. Change the URL or pick a new file to replace it.";
+    credit.textContent = chosen.attribution;
   }
 
   let debounceTimer = 0;
@@ -503,6 +513,53 @@ function openAddPart(drawer) {
   picker.attach(nameInput, dialog);
 }
 
+function openEditPart(drawer, part) {
+  const nameInput = textInput("name", { value: part.name || "", placeholder: "2N2222A", maxlength: "80", required: true });
+  const picker = createPhotoPicker({
+    url: part.photo || "",
+    attribution: part.attribution || "",
+    sourceUrl: part.sourceUrl || "",
+  });
+  const dialog = openSheet({
+    title: "Edit part",
+    intro: part.name,
+    fields: [
+      field("Name", nameInput),
+      picker.element,
+      field(
+        "Value or part number",
+        textInput("value", { value: part.value || "", placeholder: "50V X7R 0805", maxlength: "80", required: true }),
+      ),
+      field(
+        "Quantity",
+        textInput("qty", { value: String(part.qty ?? ""), inputmode: "numeric", maxlength: "6", required: true }),
+      ),
+      field("Notes", textInput("notes", { value: part.notes || "", placeholder: "Optional notes" })),
+      field(
+        "Drawer number",
+        textInput("drawerNumber", { value: drawer.number || "", placeholder: drawer.number, maxlength: "16", required: true }),
+      ),
+    ],
+    submitLabel: "Save",
+    onSubmit: async (data) => {
+      const photo = picker.chosen();
+      const updated = await updatePart(part.id, {
+        name: data.get("name"),
+        value: data.get("value"),
+        qty: data.get("qty"),
+        notes: data.get("notes"),
+        photo: photo.url,
+        attribution: photo.attribution,
+        sourceUrl: photo.sourceUrl || part.sourceUrl || "",
+        drawerNumber: data.get("drawerNumber"),
+      });
+      flash = `Updated ${updated.name}.`;
+      await render();
+    },
+  });
+  picker.attach(nameInput, dialog);
+}
+
 function purposeField() {
   return h("fieldset", { class: "purpose" }, [
     h("legend", {}, "Used for"),
@@ -648,6 +705,16 @@ function viewDrawer(drawer, options = {}) {
             onClick: () => openReturn(drawer, part),
           },
           "Return",
+        ),
+        h(
+          "button",
+          {
+            type: "button",
+            class: "ghost",
+            "aria-label": `Edit ${part.name}`,
+            onClick: () => openEditPart(drawer, part),
+          },
+          "Edit",
         ),
       ]),
     ]);

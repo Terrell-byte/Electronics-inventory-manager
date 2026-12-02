@@ -182,7 +182,7 @@ def test_mcp_tools_round_trip(client):
     )
     assert listed.status_code == 200, listed.text
     names = {tool["name"] for tool in listed.json()["result"]["tools"]}
-    assert names == {"list_drawers", "get_drawer", "search_parts", "add_part", "checkout_part", "return_part", "create_drawer", "delete_drawer"}
+    assert names == {"list_drawers", "get_drawer", "search_parts", "add_part", "update_part", "checkout_part", "return_part", "create_drawer", "delete_drawer"}
 
     added = client.post(
         "/mcp",
@@ -317,7 +317,112 @@ def test_mcp_delete_drawer(client):
     assert "No drawer 12" in message
 
 
+def test_patch_part(client):
+    auth = {"Authorization": "Bearer test-token"}
+    created = client.post(
+        "/api/drawers/2/parts",
+        json={"name": "BC547", "value": "NPN, TO-92", "qty": 5, "notes": "old note"},
+        headers=auth,
+    )
+    assert created.status_code == 201
+    part_id = created.json()["id"]
+
+    denied = client.patch("/api/parts/" + str(part_id), json={"qty": 8})
+    assert denied.status_code == 401
+
+    client.cookies.clear()
+    still_denied = client.patch(
+        "/api/parts/" + str(part_id),
+        json={"qty": 8},
+        headers={"Authorization": "Bearer wrong"},
+    )
+    assert still_denied.status_code == 401
+
+    partial = client.patch("/api/parts/" + str(part_id), json={"qty": 8}, headers=auth)
+    assert partial.status_code == 200, partial.text
+    body = partial.json()
+    assert body["id"] == part_id
+    assert body["name"] == "BC547"
+    assert body["value"] == "NPN, TO-92"
+    assert body["qty"] == 8
+    assert body["notes"] == "old note"
+    assert body["drawerNumber"] == "2"
+
+    updated = client.patch(
+        "/api/parts/" + str(part_id),
+        json={"name": "BC547B", "value": "NPN", "notes": "matched", "drawerNumber": "3"},
+        headers=auth,
+    )
+    assert updated.status_code == 200, updated.text
+    body = updated.json()
+    assert body["name"] == "BC547B"
+    assert body["value"] == "NPN"
+    assert body["qty"] == 8
+    assert body["notes"] == "matched"
+    assert body["drawerNumber"] == "3"
+    assert body["drawerLabel"] == "MOSFETs"
+
+    missing = client.patch("/api/parts/999999", json={"name": "Gone"}, headers=auth)
+    assert missing.status_code == 404
+
+    empty_name = client.patch("/api/parts/" + str(part_id), json={"name": "  "}, headers=auth)
+    assert empty_name.status_code == 400
+
+    negative = client.patch("/api/parts/" + str(part_id), json={"qty": -1}, headers=auth)
+    assert negative.status_code == 400
+    assert "negative" in negative.json()["detail"].lower()
+
+    bad_drawer = client.patch(
+        "/api/parts/" + str(part_id),
+        json={"drawer_number": "does-not-exist"},
+        headers=auth,
+    )
+    assert bad_drawer.status_code in (400, 404)
+
+
+def test_mcp_update_part(client):
+    auth = {"Authorization": "Bearer test-token"}
+    created = client.post(
+        "/api/drawers/4/parts",
+        json={"name": "Edit me", "value": "10k", "qty": 2},
+        headers=auth,
+    )
+    assert created.status_code == 201
+    part_id = created.json()["id"]
+
+    headers = _mcp_headers(client)
+    payload = _mcp_call(
+        client,
+        headers,
+        "update_part",
+        {"part_id": part_id, "name": "Edited resistor", "qty": 12, "drawer_number": "5"},
+        call_id=14,
+    )
+    assert payload.get("error") is None
+    result = payload["result"]
+    assert not result.get("isError")
+    text = result["content"][0]["text"]
+    assert "Edited resistor" in text
+    assert "12" in text
+    fetched = client.get(f"/api/parts?search=Edited resistor")
+    assert fetched.status_code == 200
+    match = next(item for item in fetched.json() if item["id"] == part_id)
+    assert match["name"] == "Edited resistor"
+    assert match["qty"] == 12
+    assert match["drawerNumber"] == "5"
+
+    missing = _mcp_call(client, headers, "update_part", {"part_id": 999999, "name": "Nope"}, call_id=15)
+    if missing.get("error"):
+        message = str(missing["error"])
+    else:
+        result = missing["result"]
+        message = result["content"][0]["text"]
+        assert result.get("isError")
+    assert "no longer in the drawer" in message.lower() or "999999" in message
+
+
 def test_mcp_create_drawer(client):
+
     headers = _mcp_headers(client)
     payload = _mcp_call(
         client,

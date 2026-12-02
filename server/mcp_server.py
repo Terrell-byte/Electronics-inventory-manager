@@ -12,6 +12,7 @@ mcp = MCPServer(
     instructions=(
         "Daniel's parts drawers. list_drawers and get_drawer show stock. "
         "search_parts finds a component. add_part puts a new component in a drawer. "
+        "update_part changes a part's name, value, quantity, notes, photo, link, or drawer. "
         "checkout_part takes parts for a build (with a project name) or a prototype. "
         "return_part puts parts back. "
         "create_drawer adds a drawer by the number on the front. "
@@ -65,6 +66,35 @@ def add_part(
             photo_url=photo_url,
             digikey_url=digikey_url,
         )
+
+
+@mcp.tool()
+def update_part(
+    part_id: int,
+    name: str | None = None,
+    value: str | None = None,
+    qty: int | None = None,
+    notes: str | None = None,
+    photo_url: str | None = None,
+    digikey_url: str | None = None,
+    drawer_number: str | None = None,
+) -> dict:
+    """Update an existing part. Only the fields you pass are changed."""
+    with _conn() as conn:
+        try:
+            return db.update_part(
+                conn,
+                part_id,
+                name=name,
+                value=value,
+                qty=qty,
+                notes=notes,
+                photo_url=photo_url,
+                digikey_url=digikey_url,
+                drawer_number=drawer_number,
+            )
+        except db.InventoryError as exc:
+            raise ToolError(exc.message) from exc
 
 
 @mcp.tool()
