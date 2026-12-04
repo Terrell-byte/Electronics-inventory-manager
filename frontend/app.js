@@ -2,6 +2,7 @@
 
 import { addDrawer, addPart, checkoutPart, deleteDrawer, getDrawer, listDrawers, lookupDigiKeyPhoto, returnPart, updateDrawer, updatePart } from "./data.js";
 import { fallbackFor, lookupPhoto, resizeImageFile } from "./photos.js";
+import { drawerGrid } from "./drawer-grid.js";
 
 const app = document.querySelector("#app");
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
@@ -651,9 +652,7 @@ function drawerRows(drawers, currentNumber) {
 }
 
 function viewHome(drawers) {
-  const rows = drawerRows(drawers);
-
-  return h("div", { class: "app" }, [
+  return h("div", { class: "app app-cabinet" }, [
     h("header", { class: "bar" }, [
       h("p", { class: "eyebrow" }, "Bench inventory"),
       h("h1", {}, "Drawer stock"),
@@ -662,7 +661,7 @@ function viewHome(drawers) {
     h("main", {}, [
       banner(),
       drawers.length
-        ? h("ul", { class: "list", "aria-label": "Drawers" }, rows)
+        ? drawerGrid(drawers, { onOpen: goDrawer })
         : h("p", { class: "empty" }, "No drawers yet. Add one with the number on the drawer front."),
     ]),
     h("div", { class: "dock" }, [
@@ -799,6 +798,7 @@ function desktopLayout() {
 
 function viewSidebar(drawers, currentNumber) {
   return h("aside", { class: "sidebar" }, [
+    h("button", { type: "button", class: "back", onClick: goHome }, [chevronLeft(), "Cabinet"]),
     h("p", { class: "eyebrow" }, "Bench inventory"),
     h("h1", {}, "Drawer stock"),
     h("p", { class: "sub" }, drawerCountLabel(drawers.length)),
@@ -821,7 +821,7 @@ async function render() {
   const route = parseRoute();
   const wide = desktopLayout();
   let view;
-  if (wide) {
+  if (wide && route.name === "drawer") {
     const drawers = await listDrawers();
     if (gen !== renderGen) return;
     let pane;

@@ -1,18 +1,28 @@
 :root {
-  --bg: #e7e1d4;
-  --card: #fffcf7;
-  --ink: #1c1712;
-  --muted: #5c5348;
-  --line: #e3d9cb;
-  --line-strong: #d4c8b6;
-  --copper: #9d3f12;
-  --copper-press: #7c300c;
-  --danger: #8f2d2d;
-  --flash-bg: #e6f3ea;
-  --flash-ink: #145233;
-  --badge: #241c16;
-  --badge-ink: #f6f1e8;
-  color-scheme: light;
+  /* Electronics-workshop palette: dark steel, ESD-mat blue-grey, amber + soldermask-green accents. */
+  --bg: #111a22;
+  --card: #18222c;
+  --ink: #eaf0f5;
+  --muted: #a4b4c2;
+  --faint: #8597a6;
+  --line: #2a3744;
+  --line-strong: #3a4b5b;
+  --copper: #e0a074;
+  --copper-press: #c9845a;
+  --accent: #ffb02e;
+  --accent-press: #e89a14;
+  --on-accent: #14100a;
+  --green: #3ddc97;
+  --danger: #ff7b72;
+  --flash-bg: #12352a;
+  --flash-ink: #8ff0c4;
+  --badge: #e6ecf0;
+  --badge-ink: #10161c;
+  --well: #0e151b;
+  --field: #0f171e;
+  --hover: #1f2c38;
+  --backdrop: rgba(5, 8, 11, 0.7);
+  color-scheme: dark;
   font-family: Inter, "Liberation Sans", "Noto Sans", sans-serif;
 }
 
@@ -28,6 +38,15 @@ body {
   min-height: 100%;
   background: var(--bg);
   color: var(--ink);
+}
+
+/* PCB-trace / ESD-mat backdrop: one tiny SVG tile, no images to fetch. */
+body {
+  background:
+    radial-gradient(1400px 900px at 50% 30%, transparent 55%, rgba(0, 0, 0, 0.4)),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cg fill='none' stroke='%23d38b5d' stroke-opacity='.11' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M0 40h60l20 20h50'/%3E%3Cpath d='M220 150h-70l-25 25H80'/%3E%3Cpath d='M40 220v-50l30-30V90'/%3E%3Cpath d='M150 0v50l25 25h45'/%3E%3C/g%3E%3Cg fill='%23d38b5d' fill-opacity='.15'%3E%3Ccircle cx='130' cy='60' r='4'/%3E%3Ccircle cx='80' cy='175' r='4'/%3E%3Ccircle cx='70' cy='90' r='4'/%3E%3Ccircle cx='175' cy='75' r='4'/%3E%3C/g%3E%3C/svg%3E"),
+    var(--bg);
+  background-attachment: fixed;
 }
 
 body {
@@ -54,7 +73,7 @@ button {
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  background: var(--bg);
+  background: transparent;
 }
 
 .bar {
@@ -154,11 +173,11 @@ main {
 }
 
 .drawer:hover {
-  background: #faf6ee;
+  background: var(--hover);
 }
 
 .drawer:active {
-  background: #f3ecdf;
+  background: var(--hover);
 }
 
 .drawer:focus-visible,
@@ -168,7 +187,7 @@ main {
 .text:focus-visible,
 .thumb:focus-visible,
 .lightbox-close:focus-visible {
-  outline: 2px solid var(--copper);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -209,7 +228,7 @@ main {
 
 .chevron {
   display: block;
-  color: #8a7b6c;
+  color: var(--faint);
 }
 
 .section {
@@ -259,8 +278,8 @@ main {
   height: 64px;
   border-radius: 12px;
   border: 1px solid var(--line-strong);
-  background: #f3eee6;
-  color: #8a7b6c;
+  background: var(--well);
+  color: var(--faint);
   padding: 0;
   overflow: hidden;
   display: grid;
@@ -372,14 +391,14 @@ main {
   margin-top: 8px;
   border: 1px solid var(--line-strong);
   border-radius: 12px;
-  background: #fff;
+  background: var(--field);
   color: var(--ink);
   font-size: 15px;
   font-weight: 600;
 }
 
 .ghost:active {
-  background: #f6f1e8;
+  background: var(--hover);
 }
 
 .ghost:disabled {
@@ -437,6 +456,7 @@ main {
 }
 
 .dock {
+  z-index: 2;
   position: sticky;
   bottom: 0;
   margin-top: auto;
@@ -449,14 +469,14 @@ main {
   min-height: 48px;
   border: 0;
   border-radius: 14px;
-  background: var(--copper);
-  color: #fffaf6;
+  background: var(--accent);
+  color: var(--on-accent);
   font-size: 16px;
   font-weight: 600;
 }
 
 .primary:active {
-  background: var(--copper-press);
+  background: var(--accent-press);
 }
 
 .primary:disabled {
@@ -485,11 +505,12 @@ dialog.sheet {
   border-radius: 20px 20px 0 0;
   background: var(--card);
   color: var(--ink);
-  box-shadow: 0 -12px 40px rgba(36, 28, 22, 0.2);
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.55);
+  border-top: 1px solid var(--line-strong);
 }
 
 dialog.sheet::backdrop {
-  background: rgba(28, 22, 16, 0.48);
+  background: var(--backdrop);
 }
 
 .sheet-form {
@@ -505,7 +526,7 @@ dialog.sheet::backdrop {
   height: 4px;
   margin: 6px auto 0;
   border-radius: 99px;
-  background: #e0d6c8;
+  background: var(--line-strong);
 }
 
 .sheet-head {
@@ -545,17 +566,17 @@ dialog.sheet::backdrop {
 .field input {
   width: 100%;
   padding: 12px;
-  border: 1px solid #d9d0c2;
+  border: 1px solid var(--line-strong);
   border-radius: 12px;
-  background: #fff;
+  background: var(--field);
   color: var(--ink);
   font-size: 16px;
   font-weight: 400;
 }
 
 .field input:focus {
-  outline: 2px solid var(--copper);
-  border-color: var(--copper);
+  outline: 2px solid var(--accent);
+  border-color: var(--accent);
 }
 
 .photo-block {
@@ -573,8 +594,8 @@ dialog.sheet::backdrop {
   height: 96px;
   border-radius: 12px;
   border: 1px solid var(--line-strong);
-  background: #f3eee6;
-  color: #8a7b6c;
+  background: var(--well);
+  color: var(--faint);
   overflow: hidden;
   display: grid;
   place-items: center;
@@ -663,7 +684,8 @@ dialog.lightbox img {
 }
 
 .drawer.is-current {
-  background: #f6efe4;
+  background: var(--hover);
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .shell {
@@ -707,6 +729,7 @@ dialog.lightbox img {
 }
 
 .shell .dock {
+  z-index: 2;
   position: static;
   background: transparent;
   margin-top: 8px;
