@@ -58,10 +58,6 @@ function icon(pathD, className) {
   return svg;
 }
 
-function chevron() {
-  return icon("M7.5 4.5 13 10l-5.5 5.5", "chevron");
-}
-
 function chevronLeft() {
   return icon("M12.5 4.5 7 10l5.5 5.5", "chevron");
 }
@@ -624,33 +620,6 @@ function banner() {
   return h("p", { class: "flash", role: "status" }, flash);
 }
 
-function drawerRows(drawers, currentNumber) {
-  return drawers.map((drawer) => {
-    const label = drawer.label || "No label";
-    const current = currentNumber && String(currentNumber) === String(drawer.number);
-    return h("li", {}, [
-      h(
-        "button",
-        {
-          type: "button",
-          class: current ? "drawer is-current" : "drawer",
-          "aria-label": `Drawer ${drawer.number}, ${label}, ${partCountLabel(drawer.partCount)}`,
-          "aria-current": current ? "true" : null,
-          onClick: () => goDrawer(drawer.number),
-        },
-        [
-          h("span", { class: "badge" }, drawer.number),
-          h("span", { class: "drawer-text" }, [
-            h("span", { class: "label" }, label),
-            h("span", { class: "count" }, partCountLabel(drawer.partCount)),
-          ]),
-          chevron(),
-        ],
-      ),
-    ]);
-  });
-}
-
 function viewHome(drawers) {
   return h("div", { class: "app app-cabinet" }, [
     h("header", { class: "bar" }, [
@@ -670,7 +639,7 @@ function viewHome(drawers) {
   ]);
 }
 
-function viewDrawer(drawer, options = {}) {
+function viewDrawer(drawer) {
   const parts = drawer.parts.map((part) => {
     const out = part.qty < 1;
     return h("li", { class: "part" }, [
@@ -727,15 +696,33 @@ function viewDrawer(drawer, options = {}) {
     ]),
   );
 
-  return h("div", { class: options.embedded ? "pane" : "app" }, [
+  const totalQty = drawer.parts.reduce((sum, part) => sum + (Number(part.qty) || 0), 0);
+  const outOfStock = drawer.parts.filter((part) => part.qty < 1).length;
+  const sidePanel = h("aside", { class: "drawer-side", "aria-label": "Drawer info and usage" }, [
+    h("section", { class: "side-card" }, [
+      h("h2", { class: "section" }, "Drawer info"),
+      h("dl", { class: "facts" }, [
+        h("div", {}, [h("dt", {}, "Parts"), h("dd", {}, String(drawer.parts.length))]),
+        h("div", {}, [h("dt", {}, "Pieces in stock"), h("dd", {}, String(totalQty))]),
+        outOfStock ? h("div", {}, [h("dt", {}, "Out of stock"), h("dd", { class: "is-out" }, String(outOfStock))]) : null,
+      ]),
+      drawer.notes ? h("p", { class: "drawer-notes" }, drawer.notes) : null,
+    ]),
+    h("section", { class: "side-card" }, [
+      h("h2", { class: "section" }, "Usage"),
+      usage.length
+        ? h("ul", { class: "log", "aria-label": "Usage" }, usage)
+        : h("p", { class: "empty" }, "Nothing from this drawer has been checked out yet."),
+    ]),
+  ]);
+
+  return h("div", { class: "app app-drawer" }, [
     h("header", { class: "bar drawer-bar" }, [
-      options.embedded
-        ? null
-        : h(
-            "button",
-            { type: "button", class: "back", "aria-label": "Back to drawers", onClick: goHome },
-            [chevronLeft(), "Drawers"],
-          ),
+      h(
+        "button",
+        { type: "button", class: "back", "aria-label": "Back to the cabinet", onClick: goHome },
+        [chevronLeft(), "Cabinet"],
+      ),
       h("div", { class: "drawer-id" }, [
         h("span", { class: "badge" }, drawer.number),
         h("div", {}, [
@@ -768,14 +755,15 @@ function viewDrawer(drawer, options = {}) {
           "Delete",
         ),
       ]),
-      h("h2", { class: "section" }, "In this drawer"),
-      parts.length
-        ? h("ul", { class: "parts", "aria-label": "Parts" }, parts)
-        : h("p", { class: "empty" }, "Nothing in this drawer yet."),
-      h("h2", { class: "section" }, "Usage"),
-      usage.length
-        ? h("ul", { class: "log", "aria-label": "Usage" }, usage)
-        : h("p", { class: "empty" }, "Nothing from this drawer has been checked out yet."),
+      h("div", { class: "drawer-layout" }, [
+        h("section", { class: "drawer-main", "aria-label": "Parts in this drawer" }, [
+          h("h2", { class: "section" }, "In this drawer"),
+          parts.length
+            ? h("ul", { class: "parts", "aria-label": "Parts" }, parts)
+            : h("p", { class: "empty" }, "Nothing in this drawer yet."),
+        ]),
+        sidePanel,
+      ]),
     ]),
     h("div", { class: "dock" }, [
       h("button", { type: "button", class: "primary", onClick: () => openAddPart(drawer) }, "Add part"),
@@ -786,61 +774,17 @@ function viewDrawer(drawer, options = {}) {
 function viewMissing(message) {
   return h("div", { class: "app" }, [
     h("header", { class: "bar" }, [
-      h("button", { type: "button", class: "back", onClick: goHome }, [chevronLeft(), "Drawers"]),
+      h("button", { type: "button", class: "back", onClick: goHome }, [chevronLeft(), "Cabinet"]),
     ]),
     h("main", { class: "missing" }, [h("h1", {}, "Drawer not found"), h("p", { class: "sub" }, message)]),
-  ]);
-}
-
-function desktopLayout() {
-  return window.matchMedia("(min-width: 1100px)").matches;
-}
-
-function viewSidebar(drawers, currentNumber) {
-  return h("aside", { class: "sidebar" }, [
-    h("button", { type: "button", class: "back", onClick: goHome }, [chevronLeft(), "Cabinet"]),
-    h("p", { class: "eyebrow" }, "Bench inventory"),
-    h("h1", {}, "Drawer stock"),
-    h("p", { class: "sub" }, drawerCountLabel(drawers.length)),
-    drawers.length
-      ? h("ul", { class: "list", "aria-label": "Drawers" }, drawerRows(drawers, currentNumber))
-      : h("p", { class: "empty" }, "No drawers yet."),
-    h("button", { type: "button", class: "primary", onClick: openAddDrawer }, "Add drawer"),
-  ]);
-}
-
-function viewWelcome() {
-  return h("div", { class: "pane welcome" }, [
-    h("h1", {}, "Open a drawer"),
-    h("p", { class: "sub" }, "Pick a number on the left to see the parts, photos, and what they were used for."),
   ]);
 }
 
 async function render() {
   const gen = ++renderGen;
   const route = parseRoute();
-  const wide = desktopLayout();
   let view;
-  if (wide && route.name === "drawer") {
-    const drawers = await listDrawers();
-    if (gen !== renderGen) return;
-    let pane;
-    if (route.name === "drawer") {
-      try {
-        pane = viewDrawer(await getDrawer(route.number), { embedded: true });
-      } catch (err) {
-        pane = viewMissing(err.message || "That drawer is not on the bench.");
-        pane.className = "pane";
-      }
-    } else {
-      pane = viewWelcome();
-    }
-    if (gen !== renderGen) return;
-    view = h("div", { class: "shell" }, [
-      viewSidebar(drawers, route.name === "drawer" ? route.number : ""),
-      pane,
-    ]);
-  } else if (route.name === "drawer") {
+  if (route.name === "drawer") {
     try {
       view = viewDrawer(await getDrawer(route.number));
     } catch (err) {
@@ -861,8 +805,12 @@ window.addEventListener("hashchange", () => {
   render();
 });
 
-window.matchMedia("(min-width: 1100px)").addEventListener("change", () => {
-  render();
+// Escape inside an open drawer goes back to the cabinet. An open sheet, dialog or lightbox
+// gets Escape first (the browser closes it), so it is left alone here.
+window.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+  if (parseRoute().name !== "drawer" || document.querySelector("dialog[open]")) return;
+  goHome();
 });
 
 render();

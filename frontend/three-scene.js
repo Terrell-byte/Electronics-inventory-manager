@@ -168,7 +168,23 @@ export function createCabinetScene({ stage, hitLayer, onOpen }) {
   }
 
   // ---------- sizing: fit the viewport when drawers stay big enough, otherwise grow taller ----------
-  const MARGIN_W = 0.4, MARGIN_H = 0.75;
+  // The frustum is fitted to the whole cabinet (top cap, plinth, floor shadow) AND to a hovered
+  // drawer at full extension: slid out by PULL, drooped by TILT, handle and LED glow included.
+  // Nearer points project larger, so the extruded drawer needs its own term (z + x / tan).
+  const PAD_X = 0.2, PAD_TOP = 0.25, PAD_BOTTOM = 0.4;
+  const HOVER_Z = 0.035 + 1.15 * PULL + FH * Math.sin(TILT) + 0.13;
+  function frame() {
+    const halfW = CAB_W / 2 + PAD_X;
+    const halfH = CAB_H / 2 + Math.max(PAD_TOP, PAD_BOTTOM);
+    const innerW = CAB_W / 2 - BORDER + 0.12; // outer edge of an edge drawer + glow
+    const innerH = CAB_H / 2 - BORDER + 0.12;
+    return { halfW, halfH, innerW, innerH };
+  }
+  function distanceFor(aspect) {
+    const { halfW, halfH, innerW, innerH } = frame();
+    const tanV = Math.tan(T.MathUtils.degToRad(camera.fov) / 2), tanH = tanV * aspect;
+    return 1.03 * Math.max(halfW / tanH, halfH / tanV, HOVER_Z + innerW / tanH, HOVER_Z + innerH / tanV);
+  }
   function fit() {
     const width = stage.clientWidth;
     if (!width || !cards.length) return;
@@ -176,10 +192,10 @@ export function createCabinetScene({ stage, hitLayer, onOpen }) {
     if (cols !== COLS) layout(cols);
     const top = stage.getBoundingClientRect().top + scrollY;
     const avail = Math.max(300, innerHeight - top - 88);
-    const pxPerUnitW = width / (CAB_W + MARGIN_W);
-    const needH = (CAB_H + MARGIN_H) * pxPerUnitW;
+    const { halfW, halfH } = frame();
+    const needH = width * (halfH / halfW);
     let height = needH;
-    if (needH > avail && SLOT_W * (avail / (CAB_H + MARGIN_H)) >= 150) height = avail;
+    if (needH > avail && SLOT_W * (avail / (2 * halfH)) >= 150) height = avail;
     height = Math.round(Math.max(240, height));
     if (Math.abs(stage.clientHeight - height) > 1) stage.style.height = height + "px";
     dollyOK = height <= innerHeight;
@@ -188,10 +204,9 @@ export function createCabinetScene({ stage, hitLayer, onOpen }) {
     renderer.setPixelRatio(pr);
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
-    const tan = Math.tan(T.MathUtils.degToRad(camera.fov) / 2);
-    const dist = Math.max((CAB_H + MARGIN_H) / 2 / tan, (CAB_W + MARGIN_W) / 2 / (tan * camera.aspect));
+    const dist = distanceFor(camera.aspect);
     const elev = T.MathUtils.degToRad(9);
-    camBase.target.set(0, -0.08, 0);
+    camBase.target.set(0, -(PAD_BOTTOM - PAD_TOP) / 2, 0);
     camBase.pos.set(0, camBase.target.y + Math.sin(elev) * dist, Math.cos(elev) * dist);
     if (!camAnim) {
       camera.position.copy(camBase.pos);
@@ -223,7 +238,7 @@ export function createCabinetScene({ stage, hitLayer, onOpen }) {
     return hit ? cards.find((card) => card.front === hit.object) : null;
   }
   function refreshTargets() {
-    for (const card of cards) card.target = card === opening ? 1.6 : card === hovered || card === focused ? 1 : 0;
+    for (const card of cards) card.target = card === opening ? (dollyOK && !reduceMotion ? 1.6 : 1) : card === hovered || card === focused ? 1 : 0;
     invalidate();
   }
   canvas.addEventListener("pointermove", (event) => {

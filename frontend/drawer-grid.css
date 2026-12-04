@@ -18,7 +18,8 @@
 .cabinet-stage {
   position: relative;
   min-height: 240px;
-  margin: 0 -8px;
+  margin: 0;
+  overflow: visible;
 }
 
 .cabinet-stage canvas {
@@ -185,4 +186,110 @@
 .log-item,
 .list {
   box-shadow: 0 16px 32px -26px #000;
+}
+
+/* Drawer view: parts on the left, info + usage panel on the right; stacked on narrow screens. */
+@media (min-width: 840px) {
+  .app.app-drawer {
+    width: min(1180px, calc(100% - 48px));
+  }
+}
+
+.drawer-layout {
+  display: grid;
+  gap: 20px;
+  align-items: start;
+}
+
+.drawer-main,
+.drawer-side {
+  min-width: 0;
+}
+
+.drawer-side {
+  display: grid;
+  gap: 12px;
+}
+
+.side-card {
+  padding: 4px 14px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: 0 16px 32px -26px #000;
+}
+
+.side-card .section {
+  margin-top: 12px;
+}
+
+.side-card .log-item {
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow: none;
+  padding: 10px 0;
+  background: transparent;
+}
+
+.side-card .log {
+  gap: 0;
+}
+
+.side-card .log-item:first-child {
+  border-top: 0;
+}
+
+.facts {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.facts dt {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.facts dd {
+  margin: 0;
+  font: 600 15px "JetBrains Mono", "Cascadia Mono", ui-monospace, monospace;
+}
+
+.facts dd.is-out {
+  color: var(--danger);
+}
+
+.drawer-notes {
+  margin: 10px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 960px) {
+  .drawer-layout {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+
+  .drawer-side {
+    position: sticky;
+    top: 16px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .drawer-main .parts {
+    grid-template-columns: 1fr 1fr;
+  }
 }
