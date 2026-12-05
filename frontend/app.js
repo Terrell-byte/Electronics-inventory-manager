@@ -1,8 +1,8 @@
 // Phone UI. Every stock read and write goes through ./data.js.
 
-import { addDrawer, addPart, checkoutPart, deleteDrawer, getDrawer, listDrawers, lookupDigiKeyPhoto, returnPart, updateDrawer, updatePart } from "./data.js";
-import { fallbackFor, lookupPhoto, resizeImageFile } from "./photos.js";
-import { drawerGrid } from "./drawer-grid.js";
+import { addDrawer, addPart, checkoutPart, deleteDrawer, getDrawer, listDrawers, lookupDigiKeyPhoto, returnPart, updateDrawer, updatePart } from "./data.js?v=20261205-2";
+import { fallbackFor, lookupPhoto, resizeImageFile } from "./photos.js?v=20261205-2";
+import { drawerGrid } from "./drawer-grid.js?v=20261205-2";
 
 const app = document.querySelector("#app");
 const dateFormat = new Intl.DateTimeFormat("en-GB", {

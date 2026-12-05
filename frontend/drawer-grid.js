@@ -4,7 +4,7 @@
 // With WebGL it lazy-loads three-scene.js (and the vendored three.js subset); without it, or if
 // that import fails, it shows a DOM card grid in the same theme.
 
-import { countText, sortDrawers, stripText, tintFor, TINT_CSS } from "./drawer-card.js";
+import { countText, sortDrawers, stripText, tintFor, TINT_CSS } from "./drawer-card.js?v=20261205-2";
 
 let grid = null;
 
@@ -54,7 +54,7 @@ function createGrid() {
   };
 
   if (mode === "loading") {
-    import("./three-scene.js")
+    import("./three-scene.js?v=20261205-2")
       .then(async (mod) => {
         try {
           await Promise.all([document.fonts.load("800 54px 'JetBrains Mono'"), document.fonts.load("600 28px 'JetBrains Mono'")]);

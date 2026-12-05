@@ -3,10 +3,11 @@
 // fallback, so this file has no static three.js import. createDrawerCard() is the mesh factory and
 // hit target; three-scene.js passes the three.js namespace in.
 
-export const TINTS = { amber: 0xd98a1c, blue: 0x3f86d0, green: 0x2fa36b, smoke: 0x59656f, clear: 0x8fa3b3 };
-export const TINT_CSS = { amber: "#d98a1c", blue: "#3f86d0", green: "#2fa36b", smoke: "#6b7884", clear: "#8fa3b3" };
-// Occupied drawers use the same smoked-neutral plastic; empty drawers use clear. A previous
-// FNV-1a cycle included an amber tint (#d98a1c) that made one drawer look yellow.
+export const TINTS = { smoke: 0x59656f, clear: 0x8fa3b3 };
+export const TINT_CSS = { smoke: "#59656f", clear: "#8fa3b3" };
+// Occupied drawers always use smoked-neutral plastic (#59656f). Empty drawers use clear (#8fa3b3).
+// Do not bring back a per-drawer palette: a previous FNV-1a cycle assigned amber (#d98a1c)
+// to some numbers (notably 2 and 4), which looked orange on the cabinet.
 export function tintFor(drawer) {
   return drawer.partCount ? "smoke" : "clear";
 }
