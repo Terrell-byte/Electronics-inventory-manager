@@ -428,6 +428,39 @@ def return_part(conn: sqlite3.Connection, part_id: int, qty: Any) -> dict[str, A
     return {"part": _part(row), "entry": entry}
 
 
+
+def reset_usage(
+    conn: sqlite3.Connection,
+    drawer_number: str | None = None,
+    part_id: int | None = None,
+) -> dict[str, Any]:
+    """Delete usage history rows. Part quantities are left untouched.
+
+    With no filters, every usage_log row is removed. drawer_number and part_id
+    can be combined to narrow the delete. Unknown drawer or part is an error.
+    """
+    clauses: list[str] = []
+    params: list[Any] = []
+    if drawer_number is not None:
+        code = drawer_number.strip()
+        if not code:
+            raise InventoryError("Enter the number on the drawer.")
+        get_drawer(conn, code)
+        clauses.append("drawer_number = ? COLLATE NOCASE")
+        params.append(code)
+    if part_id is not None:
+        row = conn.execute("SELECT id FROM parts WHERE id = ?", (part_id,)).fetchone()
+        if row is None:
+            raise InventoryError("That part is no longer in the drawer.", 404)
+        clauses.append("part_id = ?")
+        params.append(part_id)
+    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    deleted = conn.execute(f"SELECT COUNT(*) FROM usage_log{where}", params).fetchone()[0]
+    conn.execute(f"DELETE FROM usage_log{where}", params)
+    conn.commit()
+    return {"deleted": int(deleted)}
+
+
 def list_usage(conn: sqlite3.Connection, limit: int = 200) -> list[dict[str, Any]]:
     rows = conn.execute(
         "SELECT * FROM usage_log ORDER BY created_at DESC, id DESC LIMIT ?",

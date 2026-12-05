@@ -17,7 +17,8 @@ mcp = MCPServer(
         "return_part puts parts back. "
         "create_drawer adds a drawer by the number on the front. "
         "update_drawer changes a drawer's label or notes. "
-        "delete_drawer removes a drawer and the parts in it; usage history is kept."
+        "delete_drawer removes a drawer and the parts in it; usage history is kept. "
+        "reset_usage deletes usage history (all of it, or for one drawer and/or part) without changing stock quantities."
     ),
 )
 
@@ -144,3 +145,14 @@ def delete_drawer(number: str) -> dict:
         parts_deleted = len(drawer["parts"])
         db.delete_drawer(conn, number)
         return {"deleted": True, "number": drawer["number"], "parts_deleted": parts_deleted}
+
+@mcp.tool()
+def reset_usage(drawer_number: str | None = None, part_id: int | None = None) -> dict:
+    """Reset usage history. With no arguments, clears all usage. Optionally scope to a drawer and/or part. Does not change part quantities."""
+    with _conn() as conn:
+        try:
+            return db.reset_usage(conn, drawer_number, part_id)
+        except db.InventoryError as exc:
+            raise ToolError(exc.message) from exc
+
+

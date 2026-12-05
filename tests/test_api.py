@@ -208,7 +208,7 @@ def test_mcp_tools_round_trip(client):
     )
     assert listed.status_code == 200, listed.text
     names = {tool["name"] for tool in listed.json()["result"]["tools"]}
-    assert names == {"list_drawers", "get_drawer", "search_parts", "add_part", "update_part", "checkout_part", "return_part", "create_drawer", "update_drawer", "delete_drawer"}
+    assert names == {"list_drawers", "get_drawer", "search_parts", "add_part", "update_part", "checkout_part", "return_part", "create_drawer", "update_drawer", "delete_drawer", "reset_usage"}
 
     added = client.post(
         "/mcp",
@@ -541,6 +541,92 @@ def test_mcp_update_drawer(client):
     assert again.json()["label"] == unicode_label
     assert "µ" in again.json()["label"]
     assert again.json()["id"] == drawer_id
+
+
+
+
+def _mcp_result_payload(payload):
+    assert payload.get("error") is None
+    result = payload["result"]
+    assert not result.get("isError")
+    if result.get("structuredContent") and "result" in result["structuredContent"]:
+        return result["structuredContent"]["result"]
+    return json.loads(result["content"][0]["text"])
+
+
+def test_mcp_reset_usage(client):
+    auth = {"Authorization": "Bearer test-token"}
+    # Seed already has usage. Add isolated history on two parts in different drawers.
+    part_a = client.post(
+        "/api/drawers/2/parts",
+        json={"name": "Usage part A", "value": "TO-92", "qty": 10},
+        headers=auth,
+    )
+    part_b = client.post(
+        "/api/drawers/3/parts",
+        json={"name": "Usage part B", "value": "SOT-23", "qty": 10},
+        headers=auth,
+    )
+    assert part_a.status_code == 201 and part_b.status_code == 201
+    id_a, id_b = part_a.json()["id"], part_b.json()["id"]
+    assert client.post(f"/api/parts/{id_a}/checkout", json={"qty": 3, "purpose": "prototype"}, headers=auth).status_code == 200
+    assert client.post(f"/api/parts/{id_b}/checkout", json={"qty": 2, "purpose": "prototype"}, headers=auth).status_code == 200
+    qty_a = client.get(f"/api/parts?search=Usage part A").json()
+    qty_b = client.get(f"/api/parts?search=Usage part B").json()
+    stock_a = next(item for item in qty_a if item["id"] == id_a)["qty"]
+    stock_b = next(item for item in qty_b if item["id"] == id_b)["qty"]
+    assert stock_a == 7 and stock_b == 8
+
+    headers = _mcp_headers(client)
+
+    # Clear by part: only that part's history goes, stock stays put.
+    by_part = _mcp_result_payload(_mcp_call(client, headers, "reset_usage", {"part_id": id_a}, call_id=40))
+    assert by_part["deleted"] >= 1
+    usage_a = [item for item in client.get("/api/usage").json() if item["partId"] == id_a]
+    usage_b = [item for item in client.get("/api/usage").json() if item["partId"] == id_b]
+    assert usage_a == []
+    assert usage_b
+    assert next(item for item in client.get("/api/parts?search=Usage part A").json() if item["id"] == id_a)["qty"] == stock_a
+
+    # Clear by drawer: drawer 3's remaining history goes, other drawers are left, stock unchanged.
+    by_drawer = _mcp_result_payload(_mcp_call(client, headers, "reset_usage", {"drawer_number": "3"}, call_id=41))
+    assert by_drawer["deleted"] >= 1
+    leftover_b = [item for item in client.get("/api/usage").json() if item["partId"] == id_b]
+    assert leftover_b == []
+    assert next(item for item in client.get("/api/parts?search=Usage part B").json() if item["id"] == id_b)["qty"] == stock_b
+    # Seed usage in other drawers should still be present at this point.
+    remaining = client.get("/api/usage").json()
+    assert remaining
+    assert all(item["drawerNumber"] != "3" for item in remaining)
+
+    before_stock = {item["id"]: item["qty"] for item in client.get("/api/parts").json()}
+    before_count = len(client.get("/api/usage").json())
+    assert before_count >= 1
+
+    # Clear all: every usage row goes, every quantity stays as it was.
+    cleared = _mcp_result_payload(_mcp_call(client, headers, "reset_usage", {}, call_id=42))
+    assert cleared["deleted"] == before_count
+    assert client.get("/api/usage").json() == []
+    after_stock = {item["id"]: item["qty"] for item in client.get("/api/parts").json()}
+    assert after_stock == before_stock
+
+    missing_drawer = _mcp_call(client, headers, "reset_usage", {"drawer_number": "999"}, call_id=43)
+    if missing_drawer.get("error"):
+        message = str(missing_drawer["error"])
+    else:
+        result = missing_drawer["result"]
+        message = result["content"][0]["text"]
+        assert result.get("isError")
+    assert "No drawer 999" in message
+
+    missing_part = _mcp_call(client, headers, "reset_usage", {"part_id": 999999}, call_id=44)
+    if missing_part.get("error"):
+        message = str(missing_part["error"])
+    else:
+        result = missing_part["result"]
+        message = result["content"][0]["text"]
+        assert result.get("isError")
+    assert "no longer in the drawer" in message.lower() or "999999" in message
 
 
 def test_mcp_token_is_required_when_set(client, monkeypatch):

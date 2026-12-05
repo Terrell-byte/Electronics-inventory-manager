@@ -131,7 +131,7 @@ Example client config:
 }
 ```
 
-Tools: `list_drawers`, `get_drawer`, `search_parts`, `add_part`, `update_part`, `create_drawer`, `update_drawer`, `checkout_part` (`purpose` is `build` with `project_name`, or `prototype`), `return_part`, `delete_drawer`.
+Tools: `list_drawers`, `get_drawer`, `search_parts`, `add_part`, `update_part`, `create_drawer`, `update_drawer`, `checkout_part` (`purpose` is `build` with `project_name`, or `prototype`), `return_part`, `delete_drawer`, `reset_usage`.
 
 A check against the public hostname, once nginx and DNS are in place:
 
