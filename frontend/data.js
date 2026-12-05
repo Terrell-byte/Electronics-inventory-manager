@@ -9,6 +9,9 @@
  *   addDrawer({ number, label })
  *   updateDrawer(number, { label, notes })
  *   deleteDrawer(number)
+ *   listParts(search)
+ *     -> parts from GET /api/parts, each with drawerNumber and drawerLabel.
+ *        An empty search returns the whole bench.
  *   addPart(drawerNumber, { name, value, qty, photo, attribution, sourceUrl })
  *   updatePart(partId, patch)
  *   checkoutForBuild(partId, { qty, projectName })
@@ -62,6 +65,14 @@ export async function deleteDrawer(number) {
   return api("/api/drawers/" + encodeURIComponent(number), {
     method: "DELETE",
   });
+}
+
+export async function listParts(search = "") {
+  const query = String(search || "").trim();
+  const path = query
+    ? "/api/parts?" + new URLSearchParams({ search: query })
+    : "/api/parts";
+  return api(path);
 }
 
 export async function updatePart(partId, patch = {}) {

@@ -3,8 +3,8 @@
 // this module (and the vendored three.js subset) lazily, only when WebGL is available.
 // Part photos are never loaded here; they stay DOM <img> elements in the contents view.
 
-import * as T from "./vendor/three-subset.module.min.js?v=20261205-2";
-import { ATLAS, DIMS, countText, createDrawerCard, createSharedParts, paintAtlasPages, TINTS } from "./drawer-card.js?v=20261205-2";
+import * as T from "./vendor/three-subset.module.min.js?v=20261205-3";
+import { ATLAS, DIMS, countText, createDrawerCard, createSharedParts, paintAtlasPages, TINTS } from "./drawer-card.js?v=20261205-3";
 
 const { SLOT_W, SLOT_H, GAP, BORDER, CAB_D, FH } = DIMS;
 const K = 210, ZETA = 0.72, C = 2 * Math.sqrt(K) * ZETA;

@@ -186,7 +186,10 @@ main {
 .ghost:focus-visible,
 .text:focus-visible,
 .thumb:focus-visible,
-.lightbox-close:focus-visible {
+.lightbox-close:focus-visible,
+.part-search-input:focus-visible,
+.part-search-clear:focus-visible,
+.search-hit:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -766,6 +769,103 @@ dialog.lightbox img {
   color: var(--danger);
   font-size: 14px;
   font-weight: 600;
+}
+
+.part-search {
+  position: relative;
+  margin: 14px 0 0;
+  max-width: 40rem;
+}
+
+.part-search-input {
+  width: 100%;
+  padding: 12px 72px 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--field);
+  color: var(--ink);
+  font-size: 16px;
+}
+
+.part-search-input:focus {
+  outline: 2px solid var(--accent);
+  border-color: var(--accent);
+}
+
+.part-search-input::-webkit-search-cancel-button,
+.part-search-input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.part-search-clear {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--copper);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.part-search-clear:hover {
+  background: var(--hover);
+}
+
+.search-panel {
+  margin: 0 0 8px;
+  max-width: 52rem;
+}
+
+.search-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.search-hit {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: var(--card);
+  color: inherit;
+  text-align: left;
+}
+
+.search-hit:hover,
+.search-hit:active {
+  background: var(--hover);
+}
+
+.search-id {
+  margin: 0;
+  font-family: "JetBrains Mono", "Cascadia Mono", ui-monospace, monospace;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--copper);
+}
+
+.search-copy {
+  min-width: 0;
+}
+
+.search-drawer {
+  margin: 3px 0 0;
+  color: var(--faint);
+  font-size: 13px;
 }
 
 .noscript {

@@ -1,8 +1,9 @@
 // Phone UI. Every stock read and write goes through ./data.js.
 
-import { addDrawer, addPart, checkoutPart, deleteDrawer, getDrawer, listDrawers, lookupDigiKeyPhoto, returnPart, updateDrawer, updatePart } from "./data.js?v=20261205-2";
-import { fallbackFor, lookupPhoto, resizeImageFile } from "./photos.js?v=20261205-2";
-import { drawerGrid } from "./drawer-grid.js?v=20261205-2";
+import { addDrawer, addPart, checkoutPart, deleteDrawer, getDrawer, listDrawers, listParts, lookupDigiKeyPhoto, returnPart, updateDrawer, updatePart } from "./data.js?v=20261205-3";
+import { fallbackFor, lookupPhoto, resizeImageFile } from "./photos.js?v=20261205-3";
+import { drawerGrid } from "./drawer-grid.js?v=20261205-3";
+import { debounce, filterParts, SEARCH_DELAY_MS } from "./search.js?v=20261205-3";
 
 const app = document.querySelector("#app");
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
@@ -16,6 +17,10 @@ let flash = "";
 let keepFlash = false;
 let sheetOpen = false;
 let renderGen = 0;
+let searchQuery = "";
+let homeParts = null;
+let homePartsError = "";
+let homePartsGen = 0;
 
 function h(tag, props = {}, children = []) {
   const node = document.createElement(tag);
@@ -620,19 +625,162 @@ function banner() {
   return h("p", { class: "flash", role: "status" }, flash);
 }
 
+function drawerPlace(part) {
+  const number = part.drawerNumber == null ? "" : String(part.drawerNumber);
+  const label = String(part.drawerLabel || "").trim();
+  if (number && label) return `Drawer ${number} · ${label}`;
+  if (number) return `Drawer ${number}`;
+  return label || "Unknown drawer";
+}
+
+function searchResult(part) {
+  const out = part.qty < 1;
+  return h("li", {}, [
+    h(
+      "button",
+      {
+        type: "button",
+        class: "search-hit",
+        onClick: () => goDrawer(part.drawerNumber),
+      },
+      [
+        h("p", { class: "search-id" }, `#${part.id}`),
+        h("div", { class: "search-copy" }, [
+          h("p", { class: "part-name" }, part.name),
+          part.value ? h("p", { class: "value" }, part.value) : null,
+          h("p", { class: "search-drawer" }, drawerPlace(part)),
+        ]),
+        h("p", { class: out ? "qty is-out" : "qty" }, [
+          h("span", { class: "qty-num" }, String(part.qty)),
+          h("span", { class: "qty-unit" }, "qty"),
+        ]),
+      ],
+    ),
+  ]);
+}
+
+function fillSearchResults(container, { parts, error, query }) {
+  const q = String(query || "").trim();
+  container.replaceChildren();
+  if (!q) return;
+  if (error) {
+    container.append(h("p", { class: "empty" }, error));
+    return;
+  }
+  if (!parts) {
+    container.append(h("p", { class: "empty" }, "Loading parts…"));
+    return;
+  }
+  const hits = filterParts(parts, q);
+  if (!hits.length) {
+    container.append(h("p", { class: "empty" }, `No parts match “${q}”.`));
+    return;
+  }
+  const count = hits.length === 1 ? "1 part" : `${hits.length} parts`;
+  container.append(
+    h("h2", { class: "section" }, `${count} matching`),
+    h("ul", { class: "search-results", "aria-label": "Matching parts" }, hits.map(searchResult)),
+  );
+}
+
+function createPartSearch({ cabinet, results }) {
+  const input = h("input", {
+    id: "part-search",
+    type: "search",
+    class: "part-search-input",
+    placeholder: "Search parts by name, value, #, or drawer",
+    value: searchQuery,
+    autocomplete: "off",
+    spellcheck: "false",
+    "aria-label": "Search parts",
+  });
+  const clear = h(
+    "button",
+    {
+      type: "button",
+      class: "part-search-clear",
+      "aria-label": "Clear search",
+      hidden: !String(searchQuery).trim(),
+    },
+    "Clear",
+  );
+
+  function showQuery(query) {
+    const active = Boolean(String(query).trim());
+    cabinet.hidden = active;
+    results.hidden = !active;
+    clear.hidden = !active;
+    if (active) fillSearchResults(results, { parts: homeParts, error: homePartsError, query });
+    else results.replaceChildren();
+  }
+
+  const apply = debounce((query) => {
+    searchQuery = query;
+    showQuery(query);
+  }, SEARCH_DELAY_MS);
+
+  input.addEventListener("input", () => {
+    const query = input.value;
+    searchQuery = query;
+    clear.hidden = !String(query).trim();
+    apply(query);
+  });
+  input.addEventListener("search", () => {
+    const query = input.value;
+    searchQuery = query;
+    apply.cancel();
+    showQuery(query);
+  });
+  input.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !String(input.value).trim()) return;
+    event.preventDefault();
+    clear.click();
+  });
+  clear.addEventListener("click", () => {
+    input.value = "";
+    searchQuery = "";
+    apply.cancel();
+    showQuery("");
+    input.focus();
+  });
+
+  const form = h("form", { class: "part-search", role: "search" }, [input, clear]);
+  form.addEventListener("submit", (event) => event.preventDefault());
+  return { form, showQuery };
+}
+
 function viewHome(drawers) {
+  const cabinet = h("div", { class: "cabinet-wrap" }, [
+    drawers.length
+      ? drawerGrid(drawers, { onOpen: goDrawer })
+      : h("p", { class: "empty" }, "No drawers yet. Add one with the number on the drawer front."),
+  ]);
+  const results = h("div", { class: "search-panel", "aria-live": "polite" });
+  const search = createPartSearch({ cabinet, results });
+  search.showQuery(searchQuery);
+
+  const request = ++homePartsGen;
+  listParts()
+    .then((parts) => {
+      if (request !== homePartsGen) return;
+      homeParts = parts;
+      homePartsError = "";
+      if (String(searchQuery).trim()) search.showQuery(searchQuery);
+    })
+    .catch((err) => {
+      if (request !== homePartsGen) return;
+      homePartsError = err && err.message ? err.message : "Could not load parts.";
+      if (String(searchQuery).trim()) search.showQuery(searchQuery);
+    });
+
   return h("div", { class: "app app-cabinet" }, [
     h("header", { class: "bar" }, [
       h("p", { class: "eyebrow" }, "Bench inventory"),
       h("h1", {}, "Drawer stock"),
       h("p", { class: "sub" }, drawerCountLabel(drawers.length)),
+      search.form,
     ]),
-    h("main", {}, [
-      banner(),
-      drawers.length
-        ? drawerGrid(drawers, { onOpen: goDrawer })
-        : h("p", { class: "empty" }, "No drawers yet. Add one with the number on the drawer front."),
-    ]),
+    h("main", {}, [banner(), results, cabinet]),
     h("div", { class: "dock" }, [
       h("button", { type: "button", class: "primary", onClick: openAddDrawer }, "Add drawer"),
     ]),
