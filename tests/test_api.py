@@ -1,3 +1,4 @@
+import json
 import os
 
 import pytest
@@ -182,7 +183,7 @@ def test_mcp_tools_round_trip(client):
     )
     assert listed.status_code == 200, listed.text
     names = {tool["name"] for tool in listed.json()["result"]["tools"]}
-    assert names == {"list_drawers", "get_drawer", "search_parts", "add_part", "update_part", "checkout_part", "return_part", "create_drawer", "delete_drawer"}
+    assert names == {"list_drawers", "get_drawer", "search_parts", "add_part", "update_part", "checkout_part", "return_part", "create_drawer", "update_drawer", "delete_drawer"}
 
     added = client.post(
         "/mcp",
@@ -455,6 +456,66 @@ def test_mcp_create_drawer(client):
         message = result["content"][0]["text"]
         assert result.get("isError")
     assert "already exists" in message
+
+
+
+
+def test_mcp_update_drawer(client):
+    auth = {"Authorization": "Bearer test-token"}
+    created = client.post("/api/drawers", json={"number": "22", "label": "Old name", "notes": "keep me"}, headers=auth)
+    assert created.status_code == 201
+    drawer_id = created.json()["id"]
+
+    headers = _mcp_headers(client)
+    renamed = _mcp_call(client, headers, "update_drawer", {"number": "22", "label": "potentiometers"}, call_id=20)
+    assert renamed.get("error") is None
+    result = renamed["result"]
+    assert not result.get("isError")
+    body = json.loads(result["content"][0]["text"])
+    assert body["label"] == "potentiometers"
+    assert body["id"] == drawer_id
+    assert body["number"] == "22"
+    assert body["notes"] == "keep me"
+
+    noted = _mcp_call(client, headers, "update_drawer", {"number": "22", "notes": "shelf 2"}, call_id=21)
+    assert noted.get("error") is None
+    result = noted["result"]
+    assert not result.get("isError")
+    body = json.loads(result["content"][0]["text"])
+    assert body["notes"] == "shelf 2"
+    assert body["label"] == "potentiometers"
+    assert body["id"] == drawer_id
+
+    fetched = client.get("/api/drawers/22")
+    assert fetched.status_code == 200
+    assert fetched.json()["id"] == drawer_id
+    assert fetched.json()["number"] == "22"
+    assert fetched.json()["label"] == "potentiometers"
+    assert fetched.json()["notes"] == "shelf 2"
+
+    missing = _mcp_call(client, headers, "update_drawer", {"number": "999", "label": "Nope"}, call_id=22)
+    if missing.get("error"):
+        message = str(missing["error"])
+    else:
+        result = missing["result"]
+        message = result["content"][0]["text"]
+        assert result.get("isError")
+    assert "No drawer 999" in message
+
+    unicode_label = "capacitors 16V 33-470µF"
+    uni = _mcp_call(client, headers, "update_drawer", {"number": "22", "label": unicode_label}, call_id=23)
+    assert uni.get("error") is None
+    result = uni["result"]
+    assert not result.get("isError")
+    text = result["content"][0]["text"]
+    assert "µ" in text
+    body = json.loads(text)
+    assert body["label"] == unicode_label
+    assert body["id"] == drawer_id
+    again = client.get("/api/drawers/22")
+    assert again.json()["label"] == unicode_label
+    assert "µ" in again.json()["label"]
+    assert again.json()["id"] == drawer_id
 
 
 def test_mcp_token_is_required_when_set(client, monkeypatch):

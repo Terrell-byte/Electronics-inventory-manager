@@ -5,17 +5,10 @@
 
 export const TINTS = { amber: 0xd98a1c, blue: 0x3f86d0, green: 0x2fa36b, smoke: 0x59656f, clear: 0x8fa3b3 };
 export const TINT_CSS = { amber: "#d98a1c", blue: "#3f86d0", green: "#2fa36b", smoke: "#6b7884", clear: "#8fa3b3" };
-const TINT_ORDER = ["smoke", "amber", "smoke", "blue", "smoke", "green"];
-
-// Same drawer -> same tint on every load (FNV-1a of the number). Empty drawers use clear plastic.
+// Occupied drawers use the same smoked-neutral plastic; empty drawers use clear. A previous
+// FNV-1a cycle included an amber tint (#d98a1c) that made one drawer look yellow.
 export function tintFor(drawer) {
-  if (!drawer.partCount) return "clear";
-  let hash = 2166136261;
-  for (const ch of String(drawer.number)) {
-    hash ^= ch.codePointAt(0);
-    hash = Math.imul(hash, 16777619);
-  }
-  return TINT_ORDER[(hash >>> 0) % TINT_ORDER.length];
+  return drawer.partCount ? "smoke" : "clear";
 }
 
 export function stripNumber(drawer) {

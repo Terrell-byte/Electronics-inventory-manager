@@ -10,7 +10,7 @@ const { SLOT_W, SLOT_H, GAP, BORDER, CAB_D, FH } = DIMS;
 const K = 210, ZETA = 0.72, C = 2 * Math.sqrt(K) * ZETA;
 const PULL = 0.42, TILT = T.MathUtils.degToRad(12), DROP = 0.025;
 const MIN_PR = 0.75, MAX_CANVAS_PX = 4096;
-const GREEN = new T.Color(0x2fbf80), AMBER = new T.Color(0xffb02e), OFF = new T.Color(0x35414c);
+const GREEN = new T.Color(0x2fbf80), OFF = new T.Color(0x35414c);
 
 export function createCabinetScene({ stage, hitLayer, onOpen }) {
   const lowEnd = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 2;
@@ -296,9 +296,9 @@ export function createCabinetScene({ stage, hitLayer, onOpen }) {
     card.pivot.rotation.x = reduceMotion ? 0 : Math.min(s, 1.2) * TILT;
     card.glass.emissive.setHex(TINTS[card.tint]).multiplyScalar(0.28 * hl);
     card.glass.opacity = card.baseOpacity + 0.14 * hl;
-    tmpColor.copy(card.on ? GREEN : OFF).lerp(AMBER, hl);
-    card.led.material.color.copy(tmpColor);
-    card.halo.material.color.copy(tmpColor);
+    // Hover is the slide plus a slight steel emissive on the front, not an amber LED.
+    card.led.material.color.copy(card.on ? GREEN : OFF);
+    card.halo.material.color.copy(card.on ? GREEN : OFF);
     card.halo.material.opacity = (card.on ? 0.28 : 0) + 0.42 * hl;
     card.halo.scale.setScalar(1 + 0.25 * hl);
     card.shadow.material.opacity = reduceMotion ? 0 : 0.5 * Math.min(s, 1.2);

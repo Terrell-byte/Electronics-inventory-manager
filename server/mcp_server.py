@@ -16,6 +16,7 @@ mcp = MCPServer(
         "checkout_part takes parts for a build (with a project name) or a prototype. "
         "return_part puts parts back. "
         "create_drawer adds a drawer by the number on the front. "
+        "update_drawer changes a drawer's label or notes. "
         "delete_drawer removes a drawer and the parts in it; usage history is kept."
     ),
 )
@@ -117,6 +118,17 @@ def create_drawer(number: str, label: str = "") -> dict:
     with _conn() as conn:
         try:
             return db.create_drawer(conn, number, label)
+        except db.InventoryError as exc:
+            raise ToolError(exc.message) from exc
+
+
+
+@mcp.tool()
+def update_drawer(number: str, label: str | None = None, notes: str | None = None) -> dict:
+    """Update a drawer's label or notes. Only the fields you pass are changed."""
+    with _conn() as conn:
+        try:
+            return db.update_drawer(conn, number, label, notes)
         except db.InventoryError as exc:
             raise ToolError(exc.message) from exc
 
