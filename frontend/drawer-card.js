@@ -11,6 +11,22 @@ export function tintFor(drawer) {
   return drawer.partCount ? "smoke" : "clear";
 }
 
+
+export function compareDrawerNumbers(a, b) {
+  const key = (n) => {
+    const text = String(n ?? "");
+    return /^\d+$/.test(text) ? [0, Number(text), text] : [1, Number.POSITIVE_INFINITY, text.toLowerCase()];
+  };
+  const ka = key(a), kb = key(b);
+  if (ka[0] !== kb[0]) return ka[0] - kb[0];
+  if (ka[1] !== kb[1]) return ka[1] - kb[1];
+  return ka[2] < kb[2] ? -1 : ka[2] > kb[2] ? 1 : 0;
+}
+
+export function sortDrawers(drawers) {
+  return drawers.slice().sort((a, b) => compareDrawerNumbers(a.number, b.number));
+}
+
 export function stripNumber(drawer) {
   const n = String(drawer.number);
   return /^\d$/.test(n) ? "0" + n : n;

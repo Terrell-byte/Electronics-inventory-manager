@@ -40,6 +40,31 @@ def test_reads_are_open_and_seeded(client):
     assert part["qty"] == 24
 
 
+
+
+def test_list_drawers_numeric_order(client):
+    auth = {"Authorization": "Bearer test-token"}
+    # Seed already has 1-6. Creating 10, 32 and a non-numeric drawer would come out as
+    # 1, 10, 2, ..., BIN, 32 under a text ORDER BY number.
+    for number, label in (("10", "Ten"), ("32", "Thirty-two"), ("BIN", "Loose")):
+        created = client.post("/api/drawers", json={"number": number, "label": label}, headers=auth)
+        assert created.status_code == 201
+    expected = ["1", "2", "3", "4", "5", "6", "10", "32", "BIN"]
+    listed = client.get("/api/drawers")
+    assert listed.status_code == 200
+    assert [drawer["number"] for drawer in listed.json()] == expected
+
+    headers = _mcp_headers(client)
+    payload = _mcp_call(client, headers, "list_drawers", {}, call_id=30)
+    assert payload.get("error") is None
+    result = payload["result"]
+    assert not result.get("isError")
+    body = result.get("structuredContent", {}).get("result")
+    if body is None:
+        body = [json.loads(item["text"]) for item in result["content"]]
+    assert [drawer["number"] for drawer in body] == expected
+
+
 def test_writes_require_a_token_or_the_ui_cookie(client):
     denied = client.post("/api/drawers", json={"number": "9", "label": "Caps"})
     assert denied.status_code == 401

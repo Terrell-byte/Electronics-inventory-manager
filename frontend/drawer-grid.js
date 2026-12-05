@@ -4,7 +4,7 @@
 // With WebGL it lazy-loads three-scene.js (and the vendored three.js subset); without it, or if
 // that import fails, it shows a DOM card grid in the same theme.
 
-import { countText, stripText, tintFor, TINT_CSS } from "./drawer-card.js";
+import { countText, sortDrawers, stripText, tintFor, TINT_CSS } from "./drawer-card.js";
 
 let grid = null;
 
@@ -72,6 +72,7 @@ function createGrid() {
   }
 
   function update(drawers) {
+    drawers = sortDrawers(drawers);
     state.drawers = drawers;
     stage.hidden = mode === "fallback";
     fallback.hidden = mode !== "fallback";

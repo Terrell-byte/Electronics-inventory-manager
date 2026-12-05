@@ -77,6 +77,15 @@ def _usage(row: sqlite3.Row) -> dict[str, Any]:
     }
 
 
+
+def drawer_sort_key(number: str) -> tuple:
+    """Numeric drawers first (1, 2, 10), then any non-numeric numbers as text."""
+    text = "" if number is None else str(number)
+    if text.isdigit():
+        return (0, int(text), text.casefold())
+    return (1, 0, text.casefold())
+
+
 def list_drawers(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     rows = conn.execute(
         """
@@ -86,7 +95,7 @@ def list_drawers(conn: sqlite3.Connection) -> list[dict[str, Any]]:
         ORDER BY d.number COLLATE NOCASE
         """
     ).fetchall()
-    return [
+    items = [
         {
             "id": row["id"],
             "number": row["number"],
@@ -96,6 +105,8 @@ def list_drawers(conn: sqlite3.Connection) -> list[dict[str, Any]]:
         }
         for row in rows
     ]
+    items.sort(key=lambda item: drawer_sort_key(item["number"]))
+    return items
 
 
 def get_drawer(conn: sqlite3.Connection, number: str) -> dict[str, Any]:
